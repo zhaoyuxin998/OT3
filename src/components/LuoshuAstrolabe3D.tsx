@@ -1279,10 +1279,44 @@ export default function LuoshuAstrolabe3D({
       };
     };
 
+    const snapCameraToHome = () => {
+      const prevDamp = controls.enableDamping;
+      controls.enableDamping = false;
+      controls.update();
+      cam.position.copy(homePos(DEFAULT_AZIMUTH));
+      controls.target.copy(homeTarget());
+      cam.fov = FOV;
+      cam.updateProjectionMatrix();
+      controls.update();
+      controls.enableDamping = prevDamp;
+      heroBaseAz = DEFAULT_AZIMUTH;
+    };
+
+    const isCameraOffHome = (): boolean => {
+      const defPos = homePos(DEFAULT_AZIMUTH);
+      return cam.position.distanceTo(defPos) > 4 || controls.target.distanceTo(homeTarget()) > 1.5;
+    };
+
     const resetCamera = () => {
+      tween = null;
+      isDragging = false;
       dragReleasedAt = -1e9;
       autoRotateRamp = 1;
-      fly(homePos(DEFAULT_AZIMUTH), homeTarget(), 1050);
+      if (hoverId) {
+        hoverId = null;
+        el.style.cursor = '';
+        propsRef.current.onHoverTip?.(null);
+      }
+      if (curHeroStage !== 0) {
+        leavingHeroStage = curHeroStage;
+        curHeroStage = 0;
+        stageWipeMode = 'cross';
+      } else if (leavingHeroStage === null) {
+        leavingHeroStage = 0;
+        stageWipeMode = 'sequential';
+      }
+      stageSwitchAt = performance.now();
+      pendingCamReset = false;
     };
 
     controls.addEventListener('start', () => {
@@ -1358,6 +1392,8 @@ export default function LuoshuAstrolabe3D({
     let curHeroStage = propsRef.current.heroSlideIdx ?? 0;
     let leavingHeroStage: number | null = null;
     let stageSwitchAt = -1e9;
+    let stageWipeMode: 'cross' | 'sequential' = 'cross';
+    let pendingCamReset = false;
 
     // Raycasting & Hover across the active Hero Stage
     const hit = (): { id: string; sx: number; sy: number; rpx: number } | null => {
@@ -1664,31 +1700,83 @@ export default function LuoshuAstrolabe3D({
 
       const ga = sb ? Math.max(0, Math.min(1, sbCur.opacity)) : 1;
 
-      // Sync Stage 0 / 1 / 2 transitions with L-to-R wipe-in & erase-out
+      // Sync Stage 0 / 1 / 2 transitions with L-to-R wipe-in & erase-out (camera stays fixed in place;
+      // if user rotated/zoomed the previous stage, wipe out first, silently snap camera at blank seam, then wipe in default view)
       const desiredStage = propsRef.current.heroSlideIdx ?? 0;
       if (desiredStage !== curHeroStage) {
         leavingHeroStage = curHeroStage;
         curHeroStage = desiredStage;
         stageSwitchAt = ts;
+        tween = null;
         if (hoverId) {
           hoverId = null;
           el.style.cursor = '';
           propsRef.current.onHoverTip?.(null);
         }
+        if ((desiredStage === 1 || desiredStage === 2) && isCameraOffHome()) {
+          stageWipeMode = 'sequential';
+          pendingCamReset = true;
+        } else {
+          stageWipeMode = 'cross';
+          pendingCamReset = false;
+          if (curHeroStage === 1) stage1Ctrl.resetOrientation();
+          else if (curHeroStage === 2) stage2Ctrl.resetOrientation();
+        }
       }
 
-      const stageElapsed = ts - stageSwitchAt;
-      if (leavingHeroStage !== null && (reduce || stageElapsed >= 900)) {
+      const stageElapsed = Math.max(0, ts - stageSwitchAt);
+      const SEAM_MS = 420;
+      const totalSeqMs = 1080;
+
+      if (reduce) {
+        if (pendingCamReset) {
+          snapCameraToHome();
+          pendingCamReset = false;
+        }
+        if (curHeroStage === 1) stage1Ctrl.resetOrientation();
+        else if (curHeroStage === 2) stage2Ctrl.resetOrientation();
+        leavingHeroStage = null;
+        stageWipeMode = 'cross';
+      } else if (stageWipeMode === 'sequential') {
+        if (pendingCamReset && stageElapsed >= SEAM_MS) {
+          snapCameraToHome();
+          pendingCamReset = false;
+        }
+        if (stageElapsed >= SEAM_MS) {
+          if (curHeroStage === 1 && leavingHeroStage !== null) stage1Ctrl.resetOrientation();
+          else if (curHeroStage === 2 && leavingHeroStage !== null) stage2Ctrl.resetOrientation();
+        }
+        if (leavingHeroStage !== null && stageElapsed >= totalSeqMs) {
+          leavingHeroStage = null;
+          stageWipeMode = 'cross';
+        }
+      } else if (leavingHeroStage !== null && stageElapsed >= 900) {
         leavingHeroStage = null;
       }
 
       const getStageWindow = (stageNum: number): { start: number; end: number } => {
+        if (leavingHeroStage === null || reduce) {
+          return stageNum === curHeroStage ? { start: 0, end: 1.25 } : { start: 1.25, end: 1.25 };
+        }
+        if (stageWipeMode === 'sequential') {
+          if (stageElapsed < SEAM_MS) {
+            if (stageNum === leavingHeroStage) {
+              const u = Math.min(1, stageElapsed / SEAM_MS);
+              return { start: easeInOutCubic(u) * 1.25, end: 1.25 };
+            }
+            return { start: 1.25, end: 1.25 };
+          }
+          if (stageNum === curHeroStage) {
+            const u = Math.min(1, (stageElapsed - SEAM_MS) / (totalSeqMs - SEAM_MS));
+            return { start: 0, end: easeOutExpo(u) * 1.25 };
+          }
+          return { start: 1.25, end: 1.25 };
+        }
         if (stageNum === curHeroStage) {
-          if (leavingHeroStage === null || reduce) return { start: 0, end: 1.25 };
           const u = Math.min(1, stageElapsed / 880);
           return { start: 0, end: easeOutExpo(u) * 1.25 };
         }
-        if (stageNum === leavingHeroStage && !reduce) {
+        if (stageNum === leavingHeroStage) {
           const u = Math.min(1, stageElapsed / 660);
           return { start: easeInOutCubic(u) * 1.25, end: 1.25 };
         }

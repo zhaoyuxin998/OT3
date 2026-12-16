@@ -74,6 +74,7 @@ export interface SubSceneController {
   pickMeshes: THREE.Mesh[];
   setResolution: (w: number, h: number) => void;
   measureLabels: () => void;
+  resetOrientation: () => void;
   update: (params: {
     dt: number;
     ts: number;
@@ -133,6 +134,12 @@ interface StageBuildOptions {
   labelPlacement?: 'radial' | 'below';
   labelBelowPx?: number;
   labelRadiusWorld?: number;
+  spinMode?: 'continuous' | 'sway';
+  swayMaxRad?: number;
+  rootTiltX?: number;
+  rootScale?: number;
+  initialSpinY?: number;
+  extraLineMats?: LineMaterial[];
 }
 
 function buildStageCommon(
@@ -156,7 +163,18 @@ function buildStageCommon(
   ) => void,
   options: StageBuildOptions = {},
 ): SubSceneController {
-  const { showGuideRings = true, labelPlacement = 'radial', labelBelowPx = 68, labelRadiusWorld = 36 } = options;
+  const {
+    showGuideRings = true,
+    labelPlacement = 'radial',
+    labelBelowPx = 68,
+    labelRadiusWorld = 36,
+    spinMode = 'continuous',
+    swayMaxRad = 0.22,
+    rootTiltX = 0,
+    rootScale = 1,
+    initialSpinY = 0,
+    extraLineMats = [],
+  } = options;
   const {
     scene,
     labLayer,
@@ -173,9 +191,12 @@ function buildStageCommon(
 
   const root = new THREE.Group();
   root.visible = false;
+  root.rotation.x = rootTiltX;
+  root.scale.setScalar(rootScale);
   scene.add(root);
 
   const spinGroup = new THREE.Group();
+  spinGroup.rotation.y = initialSpinY;
   root.add(spinGroup);
 
   const pickMeshes: THREE.Mesh[] = [];
@@ -452,6 +473,7 @@ function buildStageCommon(
   selRing.material.depthTest = false;
   spinGroup.add(selRing);
 
+  let swayPhase = 0;
   const tmp = new THREE.Vector3();
   const measureLabels = () => {
     clusters.forEach((c) => {
@@ -467,8 +489,15 @@ function buildStageCommon(
     clusters,
     clusterById,
     pickMeshes,
-    setResolution: (w, h) => linksMat.resolution.set(w, h),
+    setResolution: (w, h) => {
+      linksMat.resolution.set(w, h);
+      extraLineMats.forEach((m) => m.resolution.set(w, h));
+    },
     measureLabels,
+    resetOrientation: () => {
+      spinGroup.rotation.y = initialSpinY;
+      swayPhase = 0;
+    },
     update: ({
       dt,
       ts,
@@ -504,7 +533,12 @@ function buildStageCommon(
 
       if (!reduce) {
         if (autoRotateRamp > 0.005) {
-          spinGroup.rotation.y += dt * 0.085 * autoRotateRamp;
+          if (spinMode === 'sway') {
+            swayPhase += dt * 0.42 * autoRotateRamp;
+            spinGroup.rotation.y = Math.sin(swayPhase) * swayMaxRad;
+          } else {
+            spinGroup.rotation.y += dt * 0.085 * autoRotateRamp;
+          }
         }
         clusters.forEach((c) => {
           c.sats.forEach((sat) => {
@@ -1182,7 +1216,14 @@ export function createSolutionsStage(ctx: SubSceneBuildContext): SubSceneControl
         crystalGroup.position.y = posComm[1] + Math.sin(ts * 0.0014 + 2.8) * 2.0;
       };
     },
-    { showGuideRings: false, labelPlacement: 'below', labelBelowPx: 88, labelRadiusWorld: 56 },
+    {
+      showGuideRings: false,
+      labelPlacement: 'below',
+      labelBelowPx: 88,
+      labelRadiusWorld: 56,
+      rootScale: 1,
+      initialSpinY: 0,
+    },
   );
 
   const origUpdate = ctrl.update;
@@ -1196,39 +1237,74 @@ export function createSolutionsStage(ctx: SubSceneBuildContext): SubSceneControl
 }
 
 // =========================================================================
-// STAGE 2: 医药数据治理与本体算法 (千万级实数治理 · 毫秒级图谱推演)
+// STAGE 2: 医药数据治理与本体算法 (千万级实数沉淀与治理 · 驱动毫秒级图谱推演)
+//   - 整体布局严格对齐图一：三层纵向架构
+//       1) 顶层 (y = +96)：测地线晶体推演核心 + 「毫秒级图谱推演」「领域推理算法」双冠节点
+//       2) 中层 (y = -8)：宽幅同心刻度星盘环 + 「全球专利数据」「102 类医药本体」「临床试验数据」「监管与审评」
+//       3) 底层 (y = -108)：沉淀基座刻度星盘环 + 「千万级实数沉淀」「自动化清洗质控」及沉积卫星簇
+//   - 节点样式与整体线条严格对齐图二：
+//       - 每个节点采用 Fresnel 条纹发光球 + 光晕 + 双倾角轨道环 + 绕行卫星球 + 无框粗体白字标签
+//       - 全部连线采用 LineSegments2 渐变流光弧线 + 沿曲线流动的光点粒子 (Points)
 // =========================================================================
 export function createGovernanceStage(ctx: SubSceneBuildContext): SubSceneController {
+  // Align default Stage 2 pose to Figure 2 orientation at rotY = 0 (for clean L-to-R wipe & radial labels)
+  const rotY = (p: [number, number, number], ang = Math.PI - 0.18): [number, number, number] => {
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    return [
+      Math.round((p[0] * c + p[2] * s) * 10) / 10,
+      p[1],
+      Math.round((-p[0] * s + p[2] * c) * 10) / 10,
+    ];
+  };
+
+  // Compressed 3-tier vertical layout (fits comfortably inside fixed 45° hero viewport without camera pitch shift)
   const specs: SubClusterSpec[] = [
-    // Upper Core Hub + Ontology Algorithm Neighbors
-    { id: 'Target', label: '毫秒级图谱推演', pos: [0, 34, 0], sunSize: 6.4, color: '#33D2CF', satCount: 5, ringTiltX: 0.28, ringTiltZ: -0.22, isPrimary: true },
-    { id: 'Standard', label: '102 类医药本体', pos: [-114, 18, 28], sunSize: 5.4, color: '#5EEAD4', satCount: 4, ringTiltX: -0.34, ringTiltZ: 0.26, isPrimary: true },
-    { id: 'DrugLabel', label: '自动化清洗质控', pos: [-88, -32, -74], sunSize: 4.8, color: '#38DFDC', satCount: 3, ringTiltX: 0.38, ringTiltZ: -0.2 },
-    { id: 'Drug', label: '千万级实数沉淀', pos: [114, -18, 44], sunSize: 5.4, color: '#A8A9FA', satCount: 4, ringTiltX: -0.32, ringTiltZ: 0.3, isPrimary: true },
-    { id: 'Endpoint', label: '领域推理算法', pos: [54, 62, 34], sunSize: 4.6, color: '#7CE7E5', satCount: 3, ringTiltX: 0.3, ringTiltZ: 0.24 },
-    { id: 'Patent', label: '全球专利数据', pos: [98, 24, -68], sunSize: 4.7, color: '#8F91F8', satCount: 4, ringTiltX: -0.36, ringTiltZ: -0.22 },
-    { id: 'ClinicalTrial', label: '临床试验数据', pos: [-118, -24, 62], sunSize: 4.7, color: '#2DD4BF', satCount: 4, ringTiltX: 0.4, ringTiltZ: 0.16 },
-    { id: 'Approval', label: '监管与审评', pos: [34, -44, 108], sunSize: 4.5, color: '#B5B8FA', satCount: 3, ringTiltX: -0.28, ringTiltZ: 0.34 },
-    { id: 'Literature', label: '文献原稿溯源', pos: [-34, -46, 98], sunSize: 4.4, color: '#5CCDF6', satCount: 3, ringTiltX: 0.34, ringTiltZ: -0.26 },
-    { id: 'SafetySignal', label: '安全警戒信号', pos: [-44, 64, -44], sunSize: 4.3, color: '#9D9FF9', satCount: 3, ringTiltX: -0.3, ringTiltZ: 0.22 },
+    // Top Crown Tier (flanking the central geodesic inference sphere at y = +58)
+    { id: 'Target', label: '毫秒级图谱推演', pos: rotY([-56, 58, 12]), sunSize: 4.5, color: '#33D2CF', satCount: 4, ringTiltX: 0.34, ringTiltZ: -0.24, ringRadiiMul: [2.25, 3.25], isPrimary: true },
+    { id: 'Endpoint', label: '领域推理算法', pos: rotY([56, 58, -12]), sunSize: 4.4, color: '#A8A9FA', satCount: 4, ringTiltX: -0.32, ringTiltZ: 0.24, ringRadiiMul: [2.25, 3.25], isPrimary: true },
+
+    // Middle Astrolabe Ring Tier (wide horizontal dial platform y = -8, R = 96)
+    { id: 'Patent', label: '全球专利数据', pos: rotY([-64, -2, -62]), sunSize: 4.5, color: '#5CCDF6', satCount: 4, ringTiltX: 0.36, ringTiltZ: -0.22, ringRadiiMul: [2.2, 3.2] },
+    { id: 'Standard', label: '102 类医药本体', pos: rotY([-90, -5, 32]), sunSize: 5.0, color: '#33D2CF', satCount: 5, ringTiltX: -0.34, ringTiltZ: 0.26, ringRadiiMul: [2.25, 3.3], isPrimary: true },
+    { id: 'ClinicalTrial', label: '临床试验数据', pos: rotY([64, -2, -62]), sunSize: 4.6, color: '#A8A9FA', satCount: 4, ringTiltX: -0.36, ringTiltZ: 0.22, ringRadiiMul: [2.2, 3.2] },
+    { id: 'Approval', label: '监管与审评', pos: rotY([88, -5, 32]), sunSize: 4.5, color: '#8F91F8', satCount: 4, ringTiltX: 0.32, ringTiltZ: -0.28, ringRadiiMul: [2.2, 3.2] },
+
+    // Bottom Base Ring Tier (sedimentation & cleansing platform y = -66, R = 66)
+    { id: 'Drug', label: '千万级实数沉淀', pos: rotY([-56, -62, 20]), sunSize: 4.9, color: '#2DD4BF', satCount: 5, ringTiltX: 0.38, ringTiltZ: -0.24, ringRadiiMul: [2.25, 3.3], isPrimary: true },
+    { id: 'DrugLabel', label: '自动化清洗质控', pos: rotY([56, -62, 18]), sunSize: 4.6, color: '#7C79F2', satCount: 5, ringTiltX: -0.34, ringTiltZ: 0.28, ringRadiiMul: [2.2, 3.2], isPrimary: true },
   ];
 
   const chords: Array<[string, string, number]> = [
-    ['Target', 'Standard', 0.85],
-    ['Target', 'Drug', 0.85],
+    // Middle Ring lateral & cross chords (Image 2 curved web)
+    ['Standard', 'Patent', 0.84],
+    ['Patent', 'ClinicalTrial', 0.78],
+    ['ClinicalTrial', 'Approval', 0.84],
+    ['Approval', 'Standard', 0.56],
+    ['Standard', 'ClinicalTrial', 0.6],
+    ['Patent', 'Approval', 0.6],
+
+    // Bottom Ring chords
+    ['Drug', 'DrugLabel', 0.8],
+
+    // Bottom Tier -> Middle Tier vertical streams
+    ['Drug', 'Standard', 0.88],
+    ['Drug', 'Patent', 0.78],
+    ['DrugLabel', 'Approval', 0.88],
+    ['DrugLabel', 'ClinicalTrial', 0.78],
+    ['Drug', 'ClinicalTrial', 0.54],
+    ['DrugLabel', 'Patent', 0.54],
+
+    // Middle Tier -> Top Crown nodes
+    ['Standard', 'Target', 0.82],
+    ['Patent', 'Target', 0.84],
+    ['ClinicalTrial', 'Endpoint', 0.84],
+    ['Approval', 'Endpoint', 0.82],
     ['Target', 'Endpoint', 0.72],
-    ['Target', 'Patent', 0.62],
-    ['Target', 'SafetySignal', 0.62],
-    ['Standard', 'ClinicalTrial', 0.68],
-    ['Standard', 'DrugLabel', 0.68],
-    ['Drug', 'Approval', 0.64],
-    ['Drug', 'Patent', 0.58],
-    ['ClinicalTrial', 'Literature', 0.56],
-    ['Literature', 'Approval', 0.54],
-    ['DrugLabel', 'SafetySignal', 0.5],
   ];
 
-  // 14 upward hyperbolic data-stream curves funneling from bottom governance tier (-48) into geodesic core (+34)
+  // Hyperbolic upward data-stream curves matching Image 1's vertical flow in Image 2's glowing arc style
+  const topCoreCenter: [number, number, number] = [0, 58, 0];
   const streamArcs: Array<{
     p0: [number, number, number];
     p2: [number, number, number];
@@ -1238,178 +1314,433 @@ export function createGovernanceStage(ctx: SubSceneBuildContext): SubSceneContro
     aId?: string;
     bId?: string;
     weight?: number;
-  }> = [];
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const r0 = 92;
-    const r1 = 18;
-    const isCyan = i % 2 === 0;
-    streamArcs.push({
-      p0: [Math.cos(a) * r0, -48, Math.sin(a) * r0],
-      p2: [Math.cos(a + 0.55) * r1, 26, Math.sin(a + 0.55) * r1],
-      ctrlOffset: [-Math.cos(a) * 28, 12, -Math.sin(a) * 28],
-      ca: isCyan ? '#33D2CF' : '#8F91F8',
-      cb: isCyan ? '#7CE7E5' : '#C4C5FF',
-      aId: 'Target',
-      bId: isCyan ? 'Standard' : 'Drug',
-      weight: 0.62,
-    });
-  }
+  }> = [
+    // Crown nodes into Top Geodesic Core
+    { p0: rotY([-56, 58, 12]), p2: rotY([-16, 58, 5]), ctrlOffset: rotY([-3, 12, 4]), ca: '#33D2CF', cb: '#7CE7E5', aId: 'Target', bId: 'Target', weight: 0.92 },
+    { p0: rotY([56, 58, -12]), p2: rotY([16, 58, -5]), ctrlOffset: rotY([3, 12, -4]), ca: '#A8A9FA', cb: '#C4C5FF', aId: 'Endpoint', bId: 'Endpoint', weight: 0.92 },
 
-  let animTick: ((dt: number) => void) | null = null;
+    // Bottom ring sedimentary points sweeping up through Middle aperture into Middle Tier clusters
+    { p0: rotY([-32, -63, -42]), p2: rotY([-64, -2, -62]), ctrlOffset: rotY([12, -4, 14]), ca: '#2DD4BF', cb: '#5CCDF6', aId: 'Drug', bId: 'Patent', weight: 0.68 },
+    { p0: rotY([32, -63, -42]), p2: rotY([64, -2, -62]), ctrlOffset: rotY([-12, -4, 14]), ca: '#60A5FA', cb: '#A8A9FA', aId: 'DrugLabel', bId: 'ClinicalTrial', weight: 0.68 },
+    { p0: rotY([0, -62, 50]), p2: rotY([24, -6, 74]), ctrlOffset: rotY([-8, -3, -14]), ca: '#33D2CF', cb: '#8F91F8', aId: 'Drug', bId: 'Approval', weight: 0.64 },
+    { p0: rotY([0, -64, -52]), p2: rotY([0, -8, -54]), ctrlOffset: rotY([10, 0, 18]), ca: '#5EEAD4', cb: '#9D9FF9', aId: 'Drug', bId: 'ClinicalTrial', weight: 0.62 },
+    { p0: rotY([-56, -62, 20]), p2: rotY([0, -9, 50]), ctrlOffset: rotY([10, -3, -12]), ca: '#2DD4BF', cb: '#7CE7E5', aId: 'Drug', bId: 'Standard', weight: 0.72 },
+    { p0: rotY([56, -62, 18]), p2: rotY([0, -9, 50]), ctrlOffset: rotY([-10, -3, -12]), ca: '#7C79F2', cb: '#B5B8FA', aId: 'DrugLabel', bId: 'Approval', weight: 0.72 },
+    // Back arc of Bottom Ring connecting the two bottom clusters smoothly
+    { p0: rotY([-56, -62, 20]), p2: rotY([56, -62, 18]), ctrlOffset: rotY([0, -3, -68]), ca: '#2DD4BF', cb: '#7C79F2', aId: 'Drug', bId: 'DrugLabel', weight: 0.66 },
 
-  const ctrl = buildStageCommon(ctx, specs, chords, streamArcs, (spinGroup, wipeables) => {
-    const registerWipe = (
-      mesh: THREE.Object3D,
-      mat: THREE.Material & { opacity: number },
-      baseOpacity: number,
-      xWorld: number,
-    ) => {
-      wipeables.push({
-        mesh,
-        mat,
-        baseOpacity,
-        sweep: sweepFromX(xWorld),
-        baseScale: mesh.scale.clone(),
-      });
-    };
+    // Middle Tier & Inner Aperture funneling up into Top Geodesic Core
+    { p0: rotY([-90, -5, 32]), p2: rotY([-10, 42, 8]), ctrlOffset: rotY([26, -3, -12]), ca: '#33D2CF', cb: '#7CE7E5', aId: 'Standard', bId: 'Target', weight: 0.86 },
+    { p0: rotY([-64, -2, -62]), p2: rotY([-9, 43, -10]), ctrlOffset: rotY([20, -4, 20]), ca: '#5CCDF6', cb: '#8FEFEA', aId: 'Patent', bId: 'Target', weight: 0.82 },
+    { p0: rotY([64, -2, -62]), p2: rotY([9, 43, -10]), ctrlOffset: rotY([-20, -4, 20]), ca: '#A8A9FA', cb: '#C4C5FF', aId: 'ClinicalTrial', bId: 'Endpoint', weight: 0.82 },
+    { p0: rotY([88, -5, 32]), p2: rotY([10, 42, 8]), ctrlOffset: rotY([-26, -3, -12]), ca: '#8F91F8', cb: '#B5B8FA', aId: 'Approval', bId: 'Endpoint', weight: 0.86 },
+    { p0: rotY([24, -6, 74]), p2: rotY([6, 41, 11]), ctrlOffset: rotY([-10, -4, -24]), ca: '#7CE7E5', cb: '#A8A9FA', aId: 'Approval', bId: 'Endpoint', weight: 0.72 },
+    { p0: rotY([-38, -8, -32]), p2: rotY([-4, 40, -4]), ctrlOffset: rotY([12, -5, 10]), ca: '#33D2CF', cb: '#5EEAD4', aId: 'Patent', bId: 'Target', weight: 0.74 },
+    { p0: rotY([38, -8, -32]), p2: rotY([4, 40, -4]), ctrlOffset: rotY([-12, -5, 10]), ca: '#8F91F8', cb: '#C4C5FF', aId: 'ClinicalTrial', bId: 'Endpoint', weight: 0.74 },
+    { p0: rotY([0, -8, 50]), p2: rotY([0, 40, 10]), ctrlOffset: rotY([0, -6, -16]), ca: '#5EEAD4', cb: '#A8A9FA', aId: 'Standard', bId: 'Endpoint', weight: 0.72 },
+  ];
 
-    // 1. Three Stacked Counter-Rotating 3D Data Governance Filter Rings (y = -48, -24, 0)
-    const tierSpecs = [
-      { y: -48, r: 96, tube: 1.05, col: '#8F91F8', em: '#5B57D9', ticks: 36 },
-      { y: -24, r: 74, tube: 0.9, col: '#5EEAD4', em: '#0E9F9C', ticks: 28 },
-      { y: -2, r: 52, tube: 0.8, col: '#33D2CF', em: '#19B8B4', ticks: 20 },
-    ];
-    const tierGroups: THREE.Group[] = [];
-
-    tierSpecs.forEach((ts, idx) => {
-      const tg = new THREE.Group();
-      tg.position.y = ts.y;
-      spinGroup.add(tg);
-      tierGroups.push(tg);
-
-      const tMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(ts.col),
-        emissive: new THREE.Color(ts.em),
-        emissiveIntensity: 0.55,
-        metalness: 0.35,
-        roughness: 0.22,
-        transparent: true,
-        opacity: 0.85,
-      });
-      const torus = new THREE.Mesh(new THREE.TorusGeometry(ts.r, ts.tube, 12, 96), tMat);
-      torus.rotation.x = Math.PI / 2;
-      tg.add(torus);
-      registerWipe(torus, tMat, 0.85, idx === 0 ? -40 : 0);
-
-      // 3D radial tick pillars representing structured governance verification
-      for (let i = 0; i < ts.ticks; i++) {
-        const a = (i / ts.ticks) * Math.PI * 2;
-        const tickMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(ts.col),
-          emissive: new THREE.Color(ts.em),
-          emissiveIntensity: 0.48,
-          transparent: true,
-          opacity: i % 3 === 0 ? 0.82 : 0.45,
-        });
-        const tick = new THREE.Mesh(
-          new THREE.BoxGeometry(0.75, 2.2, i % 3 === 0 ? 5.2 : 2.8),
-          tickMat,
-        );
-        const rx = Math.cos(a) * (ts.r - 3.2);
-        const rz = Math.sin(a) * (ts.r - 3.2);
-        tick.position.set(rx, 0, rz);
-        tick.rotation.y = -a + Math.PI / 2;
-        tg.add(tick);
-        registerWipe(tick, tickMat, i % 3 === 0 ? 0.82 : 0.45, rx);
-      }
-    });
-
-    // 2. Upper Central Geodesic Knowledge-Graph Crystal Core (y = 34)
-    const graphCore = new THREE.Group();
-    graphCore.position.set(0, 34, 0);
-    spinGroup.add(graphCore);
-
-    const geoWireMat = new THREE.LineBasicMaterial({
-      color: new THREE.Color('#7CE7E5'),
-      transparent: true,
-      opacity: 0.55,
-    });
-    const geoWire = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(26, 1)),
-      geoWireMat,
-    );
-    graphCore.add(geoWire);
-    registerWipe(geoWire, geoWireMat, 0.55, 0);
-
-    // Twin high-speed telemetry gyroscope rings around the graph core
-    const teleMat1 = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#33D2CF'),
-      emissive: new THREE.Color('#0E9F9C'),
-      emissiveIntensity: 0.6,
-      metalness: 0.35,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0.88,
-    });
-    const teleRing1 = new THREE.Mesh(new THREE.TorusGeometry(35, 0.72, 10, 72), teleMat1);
-    teleRing1.rotation.set(0.55, 0.2, 0);
-    graphCore.add(teleRing1);
-    registerWipe(teleRing1, teleMat1, 0.88, 0);
-
-    const teleMat2 = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#B5B8FA'),
-      emissive: new THREE.Color('#6D68F5'),
-      emissiveIntensity: 0.6,
-      metalness: 0.35,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0.86,
-    });
-    const teleRing2 = new THREE.Mesh(new THREE.TorusGeometry(42, 0.68, 10, 72), teleMat2);
-    teleRing2.rotation.set(-0.6, 0.35, 0.4);
-    graphCore.add(teleRing2);
-    registerWipe(teleRing2, teleMat2, 0.86, 0);
-
-    // 12 glowing geodesic vertex beads
-    const icoPos = new THREE.IcosahedronGeometry(26, 0).attributes.position;
-    const seenV = new Set<string>();
-    for (let i = 0; i < icoPos.count; i++) {
-      const vx = icoPos.getX(i);
-      const vy = icoPos.getY(i);
-      const vz = icoPos.getZ(i);
-      const key = `${vx.toFixed(1)}_${vy.toFixed(1)}_${vz.toFixed(1)}`;
-      if (seenV.has(key)) continue;
-      seenV.add(key);
-      const bMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(vy >= 0 ? '#5EEAD4' : '#A8A9FA'),
-        emissive: new THREE.Color(vy >= 0 ? '#2DD4BF' : '#7C79F2'),
-        emissiveIntensity: 0.75,
-        roughness: 0.16,
-        transparent: true,
-        opacity: 0.94,
-      });
-      const bead = new THREE.Mesh(ctx.unitSphereGeo, bMat);
-      bead.position.set(vx, vy, vz);
-      bead.scale.setScalar(1.45);
-      graphCore.add(bead);
-      registerWipe(bead, bMat, 0.94, vx);
-    }
-
-    animTick = (dt) => {
-      tierGroups[0].rotation.y += dt * 0.12;
-      tierGroups[1].rotation.y -= dt * 0.16;
-      tierGroups[2].rotation.y += dt * 0.2;
-      geoWire.rotation.y -= dt * 0.22;
-      teleRing1.rotation.z += dt * 0.32;
-      teleRing2.rotation.x -= dt * 0.26;
-    };
+  // LineMaterial for the Top Geodesic Core thick glowing edges (synced with canvas resolution)
+  const geoCoreLineMat = new LineMaterial({
+    linewidth: 2.05,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.94,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    resolution: new THREE.Vector2(ctx.width, ctx.height),
   });
+
+  let animTick: ((dt: number, ts: number, autoRotateRamp: number) => void) | null = null;
+
+  const ctrl = buildStageCommon(
+    ctx,
+    specs,
+    chords,
+    streamArcs,
+    (spinGroup, wipeables) => {
+      const registerWipe = (
+        mesh: THREE.Object3D,
+        mat: THREE.Material & { opacity: number },
+        baseOpacity: number,
+        xWorld: number,
+      ) => {
+        wipeables.push({
+          mesh,
+          mat,
+          baseOpacity,
+          sweep: sweepFromX(xWorld),
+          baseScale: mesh.scale.clone(),
+        });
+      };
+
+      // Helper to build Image-2-style precision concentric astrolabe dial platforms
+      const buildAstrolabeTier = (
+        yPos: number,
+        outerR: number,
+        midDashedR: number,
+        innerR: number,
+        accentInnerR: number,
+        tickCount: number,
+        primaryHex: string,
+        secondaryHex: string,
+      ) => {
+        const dial = new THREE.Group();
+        dial.position.set(0, yPos, 0);
+        spinGroup.add(dial);
+
+        // Outer beveled luminous torus
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(primaryHex),
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false,
+        });
+        const outerTorus = new THREE.Mesh(new THREE.TorusGeometry(outerR, 0.68, 10, 128), outerMat);
+        outerTorus.rotation.x = Math.PI / 2;
+        dial.add(outerTorus);
+        registerWipe(outerTorus, outerMat, 0.62, 0);
+
+        // Secondary crisp ring just inside outer rim
+        const rimPts: THREE.Vector3[] = [];
+        for (let i = 0; i < 128; i++) {
+          const a = (i / 128) * Math.PI * 2;
+          rimPts.push(new THREE.Vector3(Math.cos(a) * (outerR * 0.92), 0, Math.sin(a) * (outerR * 0.92)));
+        }
+        const rimMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(primaryHex),
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false,
+        });
+        const rimLoop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(rimPts), rimMat);
+        dial.add(rimLoop);
+        registerWipe(rimLoop, rimMat, 0.36, 0);
+
+        // Dashed middle orbital ring
+        const dashPts: THREE.Vector3[] = [];
+        for (let i = 0; i < 140; i++) {
+          const a = (i / 140) * Math.PI * 2;
+          dashPts.push(new THREE.Vector3(Math.cos(a) * midDashedR, 0, Math.sin(a) * midDashedR));
+        }
+        const dashMat = new THREE.LineDashedMaterial({
+          color: new THREE.Color('#52DFDD'),
+          dashSize: 5.5,
+          gapSize: 4.5,
+          transparent: true,
+          opacity: 0.44,
+          depthWrite: false,
+        });
+        const dashLoop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(dashPts), dashMat);
+        dashLoop.computeLineDistances();
+        dial.add(dashLoop);
+        registerWipe(dashLoop, dashMat, 0.44, 0);
+
+        // Inner aperture torus
+        const innerMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(primaryHex),
+          transparent: true,
+          opacity: 0.56,
+          depthWrite: false,
+        });
+        const innerTorus = new THREE.Mesh(new THREE.TorusGeometry(innerR, 0.58, 10, 108), innerMat);
+        innerTorus.rotation.x = Math.PI / 2;
+        dial.add(innerTorus);
+        registerWipe(innerTorus, innerMat, 0.56, 0);
+
+        // Accent indigo inner ring
+        const accMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(secondaryHex),
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+        });
+        const accTorus = new THREE.Mesh(new THREE.TorusGeometry(accentInnerR, 0.44, 8, 96), accMat);
+        accTorus.rotation.x = Math.PI / 2;
+        dial.add(accTorus);
+        registerWipe(accTorus, accMat, 0.48, 0);
+
+        // Precision engraved dial tick marks (Image 1 & Image 2 astrolabe graduation)
+        const tickPts: number[] = [];
+        for (let i = 0; i < tickCount; i++) {
+          const a = (i / tickCount) * Math.PI * 2;
+          const r0 = i % 4 === 0 ? outerR * 0.8 : outerR * 0.855;
+          const r1 = outerR * 0.975;
+          tickPts.push(Math.cos(a) * r0, 0, Math.sin(a) * r0, Math.cos(a) * r1, 0, Math.sin(a) * r1);
+        }
+        // Inner aperture ticks
+        const innerTickCount = Math.round(tickCount * 0.65);
+        for (let i = 0; i < innerTickCount; i++) {
+          const a = (i / innerTickCount) * Math.PI * 2;
+          const r0 = accentInnerR * 1.02;
+          const r1 = innerR * 0.98;
+          tickPts.push(Math.cos(a) * r0, 0, Math.sin(a) * r0, Math.cos(a) * r1, 0, Math.sin(a) * r1);
+        }
+        // 4 outer cardinal reticle hairlines
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          tickPts.push(
+            Math.cos(a) * (outerR * 1.04),
+            0,
+            Math.sin(a) * (outerR * 1.04),
+            Math.cos(a) * (outerR * 1.15),
+            0,
+            Math.sin(a) * (outerR * 1.15),
+          );
+        }
+        const ticksGeo = new THREE.BufferGeometry();
+        ticksGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickPts, 3));
+        const ticksMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(primaryHex),
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+        });
+        const ticksMesh = new THREE.LineSegments(ticksGeo, ticksMat);
+        dial.add(ticksMesh);
+        registerWipe(ticksMesh, ticksMat, 0.5, 0);
+
+        return dial;
+      };
+
+      // Helper to add unlabelled mini Image-2 planetary sub-clusters for bottom/middle ring richness
+      const addAccentMiniCluster = (
+        pos: [number, number, number],
+        colorHex: string,
+        sunSize: number,
+        satCount: number,
+        tiltX: number,
+        tiltZ: number,
+      ) => {
+        const g = new THREE.Group();
+        g.position.set(...pos);
+        spinGroup.add(g);
+
+        const col = new THREE.Color(colorHex);
+        const sunMat = ctx.makeShaderMat(col, ctx.rnd(), true);
+        const sun = new THREE.Mesh(ctx.unitSphereGeo, sunMat);
+        sun.scale.setScalar(sunSize);
+        g.add(sun);
+
+        const glow = ctx.makeSprite(ctx.tx.glow, col, 0.22);
+        glow.scale.set(sunSize * 5.0, sunSize * 5.0, 1);
+        g.add(glow);
+
+        const oFrame = new THREE.Group();
+        oFrame.rotation.set(tiltX, ctx.rnd() * Math.PI, tiltZ);
+        g.add(oFrame);
+
+        const r1 = sunSize * 2.15;
+        const rPts: THREE.Vector3[] = [];
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          rPts.push(new THREE.Vector3(Math.cos(a) * r1, 0, Math.sin(a) * r1));
+        }
+        const rMat = new THREE.LineBasicMaterial({
+          color: col.clone().lerp(new THREE.Color('#ffffff'), 0.25),
+          transparent: true,
+          opacity: 0.34,
+        });
+        oFrame.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(rPts), rMat));
+        registerWipe(oFrame, rMat, 0.34, pos[0]);
+
+        const miniSats: Array<{ mesh: THREE.Mesh; radius: number; a0: number; speed: number; mat: THREE.ShaderMaterial }> = [];
+        for (let i = 0; i < satCount; i++) {
+          const sCol = col.clone().lerp(new THREE.Color(i % 2 === 0 ? '#5EEAD4' : '#A8A9FA'), 0.25);
+          const sMat = ctx.makeShaderMat(sCol, ctx.rnd(), false);
+          const sMesh = new THREE.Mesh(ctx.unitSphereGeo, sMat);
+          sMesh.scale.setScalar(sunSize * (0.38 + ctx.rnd() * 0.2));
+          const a0 = (i / satCount) * Math.PI * 2;
+          sMesh.position.set(Math.cos(a0) * r1, 0, Math.sin(a0) * r1);
+          oFrame.add(sMesh);
+          miniSats.push({ mesh: sMesh, radius: r1, a0, speed: (i % 2 === 0 ? 0.16 : -0.12), mat: sMat });
+        }
+
+        return { g, sunMat, glow, miniSats, x: pos[0] };
+      };
+
+      // 1. Middle Wide Horizontal Astrolabe Dial (y = -8, R = 96)
+      const midDial = buildAstrolabeTier(-8, 96, 78, 56, 46, 56, '#3CC7C6', '#8F91F8');
+
+      // 2. Bottom Base Astrolabe Dial (y = -66, R = 66)
+      const botDial = buildAstrolabeTier(-66, 66, 52, 38, 31, 44, '#5EEAD4', '#6E8EE6');
+
+      // Subtle unlabelled Image-2 planetary sub-clusters for balanced 5-point middle ring & sedimentary bottom ring
+      const miniClusters = [
+        // 5th subtle cluster on front-right of middle ring (balances Image 1 pentagon)
+        addAccentMiniCluster(rotY([24, -6, 74]), '#7CE7E5', 3.1, 3, 0.34, -0.24),
+        // Sedimentary base clusters around the bottom ring
+        addAccentMiniCluster(rotY([-32, -63, -42]), '#33D2CF', 2.9, 3, 0.3, 0.25),
+        addAccentMiniCluster(rotY([32, -63, -42]), '#8F91F8', 2.9, 3, -0.32, -0.22),
+        addAccentMiniCluster(rotY([0, -64, -52]), '#5CCDF6', 2.7, 2, 0.28, 0.3),
+        addAccentMiniCluster(rotY([0, -62, 50]), '#5EEAD4', 2.9, 3, -0.26, 0.2),
+      ];
+
+      // 3. Top Central Geodesic Inference Core (y = +58, R = 21)
+      const graphCore = new THREE.Group();
+      graphCore.position.set(...topCoreCenter);
+      spinGroup.add(graphCore);
+
+      const coreRadius = 21;
+      const icoGeo = new THREE.IcosahedronGeometry(coreRadius, 1);
+      const icoPos = icoGeo.attributes.position;
+      const uniqueVerts: THREE.Vector3[] = [];
+      const vertMap = new Map<string, number>();
+
+      const getVIdx = (v: THREE.Vector3): number => {
+        const k = `${v.x.toFixed(2)}_${v.y.toFixed(2)}_${v.z.toFixed(2)}`;
+        const found = vertMap.get(k);
+        if (found !== undefined) return found;
+        const idx = uniqueVerts.length;
+        uniqueVerts.push(v.clone());
+        vertMap.set(k, idx);
+        return idx;
+      };
+
+      const uniqueEdges: Array<[number, number]> = [];
+      const edgeSeen = new Set<string>();
+      const pushEdge = (ia: number, ib: number) => {
+        if (ia === ib) return;
+        const k = ia < ib ? `${ia}_${ib}` : `${ib}_${ia}`;
+        if (edgeSeen.has(k)) return;
+        edgeSeen.add(k);
+        uniqueEdges.push([ia, ib]);
+      };
+
+      for (let i = 0; i < icoPos.count; i += 3) {
+        const ia = getVIdx(new THREE.Vector3().fromBufferAttribute(icoPos, i));
+        const ib = getVIdx(new THREE.Vector3().fromBufferAttribute(icoPos, i + 1));
+        const ic = getVIdx(new THREE.Vector3().fromBufferAttribute(icoPos, i + 2));
+        pushEdge(ia, ib);
+        pushEdge(ib, ic);
+        pushEdge(ic, ia);
+      }
+
+      const cyanSide = new THREE.Color('#33D2CF');
+      const violetSide = new THREE.Color('#A8A9FA');
+
+      // Thick LineSegments2 geodesic struts matching Image 2's luminous line style
+      const edgePosArr = new Float32Array(uniqueEdges.length * 6);
+      const edgeColArr = new Float32Array(uniqueEdges.length * 6);
+      uniqueEdges.forEach(([ia, ib], ei) => {
+        const va = uniqueVerts[ia];
+        const vb = uniqueVerts[ib];
+        const ta = Math.max(0, Math.min(1, (va.x + coreRadius) / (coreRadius * 2)));
+        const tb = Math.max(0, Math.min(1, (vb.x + coreRadius) / (coreRadius * 2)));
+        const ca = cyanSide.clone().lerp(violetSide, ta);
+        const cb = cyanSide.clone().lerp(violetSide, tb);
+        const o = ei * 6;
+        edgePosArr[o] = va.x;
+        edgePosArr[o + 1] = va.y;
+        edgePosArr[o + 2] = va.z;
+        edgePosArr[o + 3] = vb.x;
+        edgePosArr[o + 4] = vb.y;
+        edgePosArr[o + 5] = vb.z;
+        edgeColArr[o] = ca.r;
+        edgeColArr[o + 1] = ca.g;
+        edgeColArr[o + 2] = ca.b;
+        edgeColArr[o + 3] = cb.r;
+        edgeColArr[o + 4] = cb.g;
+        edgeColArr[o + 5] = cb.b;
+      });
+      const geoSegs = new LineSegmentsGeometry();
+      geoSegs.setPositions(edgePosArr);
+      geoSegs.setColors(edgeColArr);
+      const geoNetMesh = new LineSegments2(geoSegs, geoCoreLineMat);
+      graphCore.add(geoNetMesh);
+      registerWipe(geoNetMesh, geoCoreLineMat, 0.94, 0);
+
+      // Subtle crystalline translucent inner polyhedral shell
+      const coreShellMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#3B82F6'),
+        emissive: new THREE.Color('#135A7A'),
+        emissiveIntensity: 0.36,
+        roughness: 0.18,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+      });
+      const coreShell = new THREE.Mesh(icoGeo, coreShellMat);
+      graphCore.add(coreShell);
+      registerWipe(coreShell, coreShellMat, 0.14, 0);
+
+      // Soft radial core aura matching Image 2's luminous glow
+      const coreAura = ctx.makeSprite(ctx.tx.glow, new THREE.Color('#5EEAD4'), 0.24);
+      coreAura.scale.set(66, 66, 1);
+      graphCore.add(coreAura);
+      registerWipe(coreAura, coreAura.material, 0.24, 0);
+
+      // Fresnel-style glowing spheres on every geodesic vertex (Image 2 sphere brilliance)
+      const vertexShaderMats: Array<{ mat: THREE.ShaderMaterial; x: number }> = [];
+      uniqueVerts.forEach((v) => {
+        const t = Math.max(0, Math.min(1, (v.x + coreRadius) / (coreRadius * 2)));
+        const vCol = cyanSide.clone().lerp(violetSide, t);
+        const vMat = ctx.makeShaderMat(vCol, ctx.rnd(), true);
+        const bead = new THREE.Mesh(ctx.unitSphereGeo, vMat);
+        bead.position.copy(v);
+        bead.scale.setScalar(1.75);
+        graphCore.add(bead);
+        vertexShaderMats.push({ mat: vMat, x: v.x });
+      });
+
+      animTick = (dt, ts, autoRotateRamp) => {
+        midDial.rotation.y += dt * 0.08 * autoRotateRamp;
+        botDial.rotation.y -= dt * 0.11 * autoRotateRamp;
+        graphCore.rotation.y += dt * 0.18 * autoRotateRamp;
+        graphCore.position.y = topCoreCenter[1] + Math.sin(ts * 0.0014) * 1.4;
+
+        // Sync mini clusters & geodesic vertex shader wipe/opacity via a clean stage visibility read
+        miniClusters.forEach((mc) => {
+          mc.miniSats.forEach((ms) => {
+            const a = ms.a0 + ts * 0.00085 * ms.speed;
+            ms.mesh.position.x = Math.cos(a) * ms.radius;
+            ms.mesh.position.z = Math.sin(a) * ms.radius;
+          });
+        });
+      };
+
+      // Attach shader opacity sync hook on graphCore's custom userData so outer update can sync shader uniforms
+      graphCore.userData.syncShaders = (wvAtX: (x: number) => number, ga: number) => {
+        vertexShaderMats.forEach((vm) => {
+          const wv = wvAtX(vm.x);
+          vm.mat.uniforms.uGlobalAlpha.value = wv * ga;
+        });
+        miniClusters.forEach((mc) => {
+          const wv = wvAtX(mc.x);
+          const alpha = wv * ga;
+          mc.g.visible = alpha > 0.015;
+          mc.g.scale.setScalar(0.25 + 0.75 * wv);
+          mc.sunMat.uniforms.uGlobalAlpha.value = alpha;
+          mc.glow.material.opacity = 0.22 * alpha;
+          mc.miniSats.forEach((ms) => {
+            ms.mat.uniforms.uGlobalAlpha.value = alpha;
+          });
+        });
+      };
+    },
+    {
+      showGuideRings: false,
+      labelPlacement: 'radial',
+      spinMode: 'continuous',
+      rootTiltX: -0.52,
+      rootScale: 1.28,
+      initialSpinY: 0,
+      extraLineMats: [geoCoreLineMat],
+    },
+  );
 
   const origUpdate = ctrl.update;
   ctrl.update = (params) => {
+    const graphCoreObj = ctrl.spinGroup.children.find((ch) => typeof ch.userData.syncShaders === 'function');
+    if (graphCoreObj) {
+      graphCoreObj.userData.syncShaders(
+        (x: number) => wipeVisibilityAt(sweepFromX(x), params.wipeStart, params.wipeEnd),
+        params.ga,
+      );
+    }
     if (!ctx.reduce && animTick && params.ga > 0.01 && params.wipeEnd > 0.01) {
-      animTick(params.dt);
+      animTick(params.dt, params.ts, params.autoRotateRamp);
     }
     origUpdate(params);
   };

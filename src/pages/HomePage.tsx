@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Eye,
   FileSpreadsheet,
   Orbit,
   Pause,
@@ -263,12 +262,13 @@ export default function HomePage({
   const slideIdxRef = useRef(0);
   const carouselRemainingMsRef = useRef(6000);
   const carouselStartedAtRef = useRef(0);
+  const returnToSlide1CooldownUntilRef = useRef(0);
+  const touchStartYRef = useRef<number | null>(null);
 
   // 3D Galaxy interactive state
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [manualFocusDom, setManualFocusDom] = useState<string | null>(null);
   const [pickAnchor, setPickAnchor] = useState<{ x: number; y: number } | null>(null);
-  const [scope, setScope] = useState<'top' | 'all'>('top');
   const [flow, setFlow] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
   const [zoomEnabled, setZoomEnabled] = useState(false);
@@ -648,6 +648,82 @@ export default function HomePage({
     return () => dock.removeEventListener('wheel', handleDockWheel);
   }, [zoomEnabled, scrollMeta.nearestScene]);
 
+  // When on Hero Slide 2 or 3, downward scroll/swipe returns to Slide 1 first before scrolling down the page
+  useEffect(() => {
+    const isBlockedByModal = (target: EventTarget | null) => {
+      if (document.body.style.overflow === 'hidden') return true;
+      if (target instanceof Element && target.closest('[role="dialog"], [aria-modal="true"]')) {
+        return true;
+      }
+      return false;
+    };
+
+    const triggerReturnToSlide1 = () => {
+      returnToSlide1CooldownUntilRef.current = Date.now() + 620;
+      handleSelectHeroSlide(0);
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (zoomEnabled || isBlockedByModal(e.target)) return;
+      if (window.scrollY > 24) return;
+      if (e.deltaY <= 0) return;
+
+      const now = Date.now();
+      if (slideIdxRef.current !== 0 && e.deltaY > 4) {
+        e.preventDefault();
+        triggerReturnToSlide1();
+        return;
+      }
+      if (now < returnToSlide1CooldownUntilRef.current) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (zoomEnabled || isBlockedByModal(e.target)) return;
+      if (window.scrollY > 24) return;
+      const startY = touchStartYRef.current;
+      const curY = e.touches[0]?.clientY;
+      if (startY == null || curY == null) return;
+      const dy = startY - curY; // positive = finger moving up = scroll down
+      if (dy <= 0) return;
+
+      const now = Date.now();
+      if (slideIdxRef.current !== 0 && dy > 14) {
+        e.preventDefault();
+        touchStartYRef.current = curY;
+        triggerReturnToSlide1();
+        return;
+      }
+      if (now < returnToSlide1CooldownUntilRef.current) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+    };
+  }, [zoomEnabled, handleSelectHeroSlide]);
+
+  // If user jumps/scrolls down past hero via scrollbar or HUD while on Slide 2/3, reset hero slide to 1
+  useEffect(() => {
+    if (scrollMeta.sceneFloat > 0.35 && slideIdxRef.current !== 0) {
+      commitHeroSlide(0);
+    }
+  }, [scrollMeta.sceneFloat, commitHeroSlide]);
+
   // Continuous scroll listener for 6-screen camera choreography
   useEffect(() => {
     let rafId = 0;
@@ -795,12 +871,16 @@ export default function HomePage({
   const handleResetView = () => {
     carouselRemainingMsRef.current = 6000;
     carouselStartedAtRef.current = 0;
-    commitHeroSlide(0);
+    if (slideIdxRef.current !== 0) {
+      commitHeroSlide(0);
+    }
     setSelectedId(null);
     setManualFocusDom(null);
     setPickAnchor(null);
     setResetSignal((n) => n + 1);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.scrollY > 12) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   // Click anywhere outside the node detail popup (and outside 3D canvas/controls) to restore full panoramic galaxy
@@ -854,13 +934,13 @@ export default function HomePage({
           model={ONTOLOGY_MODEL}
           selectedId={canInteract3D ? selectedId : null}
           focusDom={scrollMeta.nearestScene === 0 ? manualFocusDom : null}
-          scope={scope}
+          scope="top"
           flow={flow}
           autoRotate={autoRotate}
           zoomEnabled={zoomEnabled}
           resetSignal={resetSignal}
           amToggleSignal={amToggleSignal}
-          heroSlideIdx={scrollMeta.sceneFloat < 0.35 ? slideIdx : 0}
+          heroSlideIdx={scrollMeta.sceneFloat < 0.12 ? slideIdx : 0}
           onActiveLetterChange={setActiveLetter}
           flyOnFocus={false}
           storyboard={storyboardState}
@@ -1029,13 +1109,6 @@ export default function HomePage({
                     </span>
                   </h1>
                 </div>
-
-                <p
-                  key={`sub-${activeSlide.id}-${carouselCycleKey}`}
-                  className="hero-stagger-subtitle mt-4 max-w-md min-h-[68px] text-sm leading-relaxed text-slate-300 sm:text-[15px]"
-                >
-                  {activeSlide.subtitle}
-                </p>
               </div>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -1160,18 +1233,6 @@ export default function HomePage({
             </button>
             <button
               type="button"
-              onClick={() => setScope((s) => (s === 'top' ? 'all' : 'top'))}
-              className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                scope === 'all'
-                  ? 'bg-[#0B9E9B]/25 text-[#33D2CF] ring-1 ring-[#33D2CF]/40'
-                  : 'bg-white/5 text-slate-300 hover:bg-white/10'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{scope === 'top' ? '最强 80 条' : '全部关系'}</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setZoomEnabled((v) => !v)}
               className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 zoomEnabled
@@ -1183,20 +1244,19 @@ export default function HomePage({
               {zoomEnabled ? <ZoomIn className="h-3.5 w-3.5" /> : <ZoomOut className="h-3.5 w-3.5" />}
               <span>{zoomEnabled ? '滚轮缩放: 开' : '滚轮缩放: 关'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (slideIdx !== 0) {
-                  handleSelectHeroSlide(0);
-                }
-                setAmToggleSignal((n) => n + 1);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-[#5B57D9]/25 px-2.5 py-1 text-xs font-medium text-[#A8A9FA] ring-1 ring-[#A8A9FA]/40 transition-colors hover:bg-[#5B57D9]/35 hover:text-white"
-              title="切换中心立体晶格字母 (A → I → M → E → D)"
-            >
-              <span className="font-mono-num font-bold">{activeLetter}</span>
-              <span>切换 AIMED</span>
-            </button>
+            {slideIdx === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAmToggleSignal((n) => n + 1);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-[#5B57D9]/25 px-2.5 py-1 text-xs font-medium text-[#A8A9FA] ring-1 ring-[#A8A9FA]/40 transition-colors hover:bg-[#5B57D9]/35 hover:text-white"
+                title="切换中心立体晶格字母 (A → I → M → E → D)"
+              >
+                <span className="font-mono-num font-bold">{activeLetter}</span>
+                <span>切换 AIMED</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleResetView}
