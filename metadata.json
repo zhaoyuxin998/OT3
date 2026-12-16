@@ -1,0 +1,6 @@
+{
+  "name": "AIMed · 医药本体智能平台",
+  "description": "AIMed 医药垂直领域本体图谱与多智能体决策平台，1:1 融合三维医药本体星图、全生命周期知识推演与精准循证智能体。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

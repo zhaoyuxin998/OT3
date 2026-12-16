@@ -1,0 +1,898 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: "DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    background-color: #0B192C;
+    color: #E6F1F5;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* 3D Galaxy Stage DOM Labels (ported 1:1 from Stage3D.vue) */
+.s3-labs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.s3-lab,
+.s3-dom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.s3-lab {
+  font-size: 14.5px;
+  line-height: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #eef6ff;
+  text-shadow:
+    0 0 5px rgba(11, 25, 44, 0.98),
+    0 0 11px rgba(11, 25, 44, 0.94),
+    0 1px 4px rgba(2, 8, 20, 1);
+}
+
+.s3-lab.plan {
+  color: #8ea5c2;
+}
+
+.s3-lab.on {
+  opacity: 0.95;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.s3-lab.on:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.s3-lab.hot {
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 21px;
+  opacity: 1;
+  text-shadow:
+    0 0 8px rgba(51, 210, 207, 0.45),
+    0 0 12px rgba(11, 25, 44, 0.98);
+}
+
+.s3-dom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 2px 5px;
+  margin: 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.18em;
+  color: #eef5fb;
+  cursor: pointer;
+  text-shadow:
+    0 0 5px #0b192c,
+    0 0 12px #0b192c;
+}
+
+.s3-dom i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.s3-dom.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.s3-dom.on.dimmed {
+  opacity: 0.28;
+}
+
+.s3-dom:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .aimed-marquee-track {
+    animation: none !important;
+  }
+
+  .scroll-stagger-item {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .scroll-reveal-group .scroll-reveal-tier,
+  .scroll-reveal-group[data-revealed='false'] .scroll-reveal-tier,
+  .scroll-reveal-group[data-revealed='true'] .scroll-reveal-tier {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .case-wipe-active,
+  .case-wipe-leaving,
+  .hero-visual-wipe-active,
+  .hero-visual-wipe-leaving,
+  .dual-wipe-active-down,
+  .dual-wipe-active-up,
+  .dual-wipe-leaving {
+    animation: none !important;
+    transition: none !important;
+    clip-path: none !important;
+    transform: none !important;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: linear-gradient(
+      155deg,
+      rgba(10, 27, 50, 0.84) 0%,
+      rgba(7, 19, 37, 0.78) 100%
+    );
+    backdrop-filter: blur(24px) saturate(130%);
+    -webkit-backdrop-filter: blur(24px) saturate(130%);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 24px 60px -16px rgba(2, 8, 20, 0.78);
+  }
+
+  .glass-panel-strong {
+    background: linear-gradient(
+      155deg,
+      rgba(9, 25, 47, 0.9) 0%,
+      rgba(6, 17, 34, 0.86) 100%
+    );
+    backdrop-filter: blur(28px) saturate(140%);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
+    border: 1px solid rgba(94, 234, 212, 0.26);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 28px 72px -16px rgba(2, 8, 20, 0.85);
+  }
+
+  .glass-panel-subtle {
+    background: linear-gradient(
+      155deg,
+      rgba(10, 26, 49, 0.78) 0%,
+      rgba(7, 19, 36, 0.72) 100%
+    );
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 18px 46px -14px rgba(2, 8, 20, 0.68);
+  }
+
+  .glass-reading-backdrop {
+    background: rgba(11, 25, 44, 0.86);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(51, 210, 207, 0.14);
+    box-shadow: 0 20px 52px -16px rgba(2, 8, 20, 0.72);
+  }
+
+  .glass-panel-footer {
+    background: linear-gradient(
+      155deg,
+      rgba(11, 25, 44, 0.84) 0%,
+      rgba(8, 20, 38, 0.78) 55%,
+      rgba(12, 29, 52, 0.86) 100%
+    );
+    backdrop-filter: blur(28px) saturate(145%);
+    -webkit-backdrop-filter: blur(28px) saturate(145%);
+  }
+
+  .glass-light-panel {
+    background: linear-gradient(
+      148deg,
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(244, 250, 253, 0.64) 55%,
+      rgba(245, 245, 255, 0.68) 100%
+    );
+    backdrop-filter: blur(24px) saturate(145%);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 16px 40px -12px rgba(11, 25, 44, 0.08),
+      0 2px 8px -2px rgba(51, 210, 207, 0.08);
+  }
+
+  .glass-light-tint-cyan {
+    background: linear-gradient(
+      145deg,
+      rgba(235, 251, 251, 0.78) 0%,
+      rgba(255, 255, 255, 0.68) 55%,
+      rgba(240, 249, 255, 0.72) 100%
+    );
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgba(51, 210, 207, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 14px 36px -14px rgba(11, 25, 44, 0.07);
+  }
+
+  .glass-light-tint-indigo {
+    background: linear-gradient(
+      145deg,
+      rgba(243, 243, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.68) 55%,
+      rgba(238, 250, 252, 0.72) 100%
+    );
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgba(140, 138, 238, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 14px 36px -14px rgba(11, 25, 44, 0.07);
+  }
+}
+
+/* aimed1214 GPU-composited interactive feedback (explicit properties, no transition: all) */
+.aimed-press {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aimed-press:active {
+  transform: scale(0.97);
+}
+
+.aimed-solution-card {
+  transition-property: transform, border-color, box-shadow, background-color;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aimed-solution-footer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #a8a9fa;
+  transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aimed-solution-footer-fill {
+  opacity: 0;
+  background: linear-gradient(90deg, #33d2cf 0%, #a8a9fa 100%);
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aimed-solution-card:hover {
+    transform: translate3d(0, -4px, 0);
+    border-color: rgba(168, 169, 250, 0.6);
+  }
+
+  .aimed-solution-card:hover .aimed-solution-footer {
+    color: #06182c;
+  }
+
+  .aimed-solution-card:hover .aimed-solution-footer-fill {
+    opacity: 1;
+  }
+}
+
+.aimed-popover-origin {
+  opacity: 1;
+  transform: scale(1);
+  transform-origin: top left;
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@starting-style {
+  .aimed-popover-origin {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.aimed-accordion-content {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  clip-path: inset(0 0 0 0);
+  transition-property: clip-path, transform, opacity;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.solutions-reveal {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(0.985);
+  transition-property: opacity, transform;
+  transition-duration: 520ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.solutions-reveal[data-revealed='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.scroll-stagger-item {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.scroll-stagger-item[data-revealed='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Hierarchical Section Scroll-Reveal (compositor-only transform + opacity, smooth ease-out, repeatable per scroll) */
+.scroll-reveal-group .scroll-reveal-tier {
+  opacity: 0;
+  transform: translate3d(0, 56px, 0) scale(0.975);
+  transition:
+    opacity 1150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1250ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal-group[data-revealed='false'] .scroll-reveal-tier {
+  opacity: 0;
+  transform: translate3d(0, 56px, 0) scale(0.975);
+  transition-duration: 0ms;
+  transition-delay: 0ms;
+}
+
+.scroll-reveal-group[data-revealed='true'] .scroll-reveal-tier {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Screen 6 Case Study Left-to-Right Wipe Reveal (fixed container height via CSS Grid stack) */
+@keyframes caseWipeFromLeft {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    transform: translate3d(-16px, 0, 0);
+    opacity: 0.9;
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.case-wipe-active {
+  clip-path: inset(0 0% 0 0);
+  animation: caseWipeFromLeft 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+.case-wipe-leaving {
+  opacity: 0.65;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+/* Hero Right-Side Visual Wipe Reveal & Erase (synced with white title switch) */
+@keyframes heroVisualWipeIn {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    transform: translate3d(-18px, 0, 0);
+    opacity: 0.85;
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes heroVisualWipeOut {
+  0% {
+    clip-path: inset(0 0 0 0%);
+    transform: translate3d(0, 0, 0);
+    opacity: 0.92;
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+    transform: translate3d(14px, 0, 0);
+    opacity: 0;
+  }
+}
+
+.hero-visual-wipe-active {
+  clip-path: inset(0 0% 0 0);
+  animation: heroVisualWipeIn 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+.hero-visual-wipe-leaving {
+  animation: heroVisualWipeOut 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+/* OntoMed Screen 2 Vertical Wipe Reveal (matched 1150ms speed with Screen 6 case wipe) */
+@keyframes dualWipeFromBottom {
+  0% {
+    clip-path: inset(100% 0 0 0);
+    transform: translate3d(0, 16px, 0);
+    opacity: 0.9;
+  }
+  100% {
+    clip-path: inset(0% 0 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes dualWipeFromTop {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    transform: translate3d(0, -16px, 0);
+    opacity: 0.9;
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.dual-wipe-active-down {
+  clip-path: inset(0% 0 0 0);
+  animation: dualWipeFromBottom 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+.dual-wipe-active-up {
+  clip-path: inset(0 0 0% 0);
+  animation: dualWipeFromTop 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+.dual-wipe-leaving {
+  opacity: 0.65;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+@keyframes ontomedWipeOut {
+  0% {
+    opacity: 0.88;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.ontomed-wipe-leaving {
+  animation: ontomedWipeOut 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.solutions-sliding-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition-property: transform, width, height, opacity;
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.solutions-card-interactive {
+  position: relative;
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .solutions-card-interactive:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: rgba(51, 210, 207, 0.72);
+  }
+}
+
+.solutions-table-row {
+  transition-property: background-color;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .solutions-table-row:hover {
+    background-color: rgba(51, 210, 207, 0.1);
+  }
+}
+
+/* Partner Logo Wall Horizontal Infinite Marquee */
+@keyframes partnerMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.aimed-marquee-viewport {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 1) 10%,
+    rgba(0, 0, 0, 1) 90%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 1) 10%,
+    rgba(0, 0, 0, 1) 90%,
+    transparent 100%
+  );
+}
+
+.aimed-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: partnerMarquee 36s linear infinite;
+  will-change: transform;
+}
+
+.aimed-marquee-viewport:hover .aimed-marquee-track {
+  animation-play-state: paused;
+}
+
+/* ============================================================
+   AIMed Data Foundation 2x4 Matrix Micro-Interactions
+   - Exponential ease-out: cubic-bezier(0.16, 1, 0.3, 1)
+   - GPU-composited properties only (transform, opacity)
+   - Hover effects strictly gated behind @media (hover: hover)
+   ============================================================ */
+.aimed-matrix-cell {
+  transform: scale(1);
+  transition-property: transform;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aimed-matrix-cell:active {
+  transform: scale(0.985);
+}
+
+.aimed-matrix-spotlight {
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(51, 210, 207, 0.11) 0%,
+    rgba(167, 243, 208, 0.045) 38%,
+    rgba(51, 210, 207, 0) 70%
+  );
+  transition-property: opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.aimed-matrix-edge {
+  opacity: 0;
+  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.22);
+  transition-property: opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity;
+}
+
+.aimed-matrix-edge::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 6%,
+    rgba(94, 234, 212, 0.45) 36%,
+    rgba(167, 243, 208, 0.56) 50%,
+    rgba(94, 234, 212, 0.45) 64%,
+    transparent 94%
+  );
+}
+
+.aimed-matrix-metric {
+  transform: translate3d(0, 0, 0);
+  transition-property: transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.aimed-matrix-value-base {
+  opacity: 1;
+  transition-property: opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.aimed-matrix-value-grad {
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.aimed-matrix-title {
+  opacity: 0.92;
+  transform: translate3d(0, 0, 0);
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aimed-matrix-cell:hover .aimed-matrix-spotlight,
+  .aimed-matrix-cell:hover .aimed-matrix-edge {
+    opacity: 1;
+    transition-duration: 220ms;
+  }
+
+  .aimed-matrix-cell:hover .aimed-matrix-metric {
+    transform: translate3d(0, -2px, 0);
+    transition-duration: 220ms;
+  }
+
+  .aimed-matrix-cell:hover .aimed-matrix-value-base {
+    opacity: 0;
+    transition-duration: 220ms;
+  }
+
+  .aimed-matrix-cell:hover .aimed-matrix-value-grad {
+    opacity: 1;
+    transition-duration: 220ms;
+  }
+
+  .aimed-matrix-cell:hover .aimed-matrix-title {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0);
+    transition-duration: 220ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aimed-matrix-cell:active,
+  .aimed-matrix-metric,
+  .aimed-matrix-title {
+    transform: none !important;
+  }
+
+  .aimed-matrix-spotlight {
+    display: none;
+  }
+
+  .hero-stagger-kicker,
+  .hero-stagger-title,
+  .hero-stagger-subtitle {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .hero-pill-progress {
+    animation: none !important;
+    transform: scaleX(1) !important;
+  }
+}
+
+/* Hero Banner Staggered Entrance & 6s Capsule Progress Fill (GPU-composited only) */
+@keyframes heroSlideStaggerIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-stagger-kicker {
+  animation: heroSlideStaggerIn 460ms cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+  will-change: transform, opacity;
+}
+
+.hero-stagger-title {
+  animation: heroSlideStaggerIn 500ms cubic-bezier(0.16, 1, 0.3, 1) 50ms both;
+  will-change: transform, opacity;
+}
+
+.hero-stagger-subtitle {
+  animation: heroSlideStaggerIn 540ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+  will-change: transform, opacity;
+}
+
+@keyframes heroPillFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.hero-pill-progress {
+  transform-origin: left center;
+  animation: heroPillFill 6000ms linear forwards;
+  will-change: transform;
+}
+
+/* ONTOMed Core Engine Cards & Deliverable Preview Transitions */
+.ontomed-engine-card {
+  transition-property: transform, border-color, box-shadow, background-color;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ontomed-engine-card .ontomed-engine-spotlight {
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(168, 169, 250, 0.15) 0%,
+    rgba(51, 210, 207, 0.06) 42%,
+    rgba(168, 169, 250, 0) 72%
+  );
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ontomed-engine-card:hover {
+    transform: translate3d(0, -4px, 0);
+    border-color: rgba(168, 169, 250, 0.6);
+  }
+
+  .ontomed-engine-card:hover .ontomed-engine-spotlight {
+    opacity: 1;
+    transition-duration: 200ms;
+  }
+}
+
+@keyframes ontomedDeliverableIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ontomed-output-enter {
+  animation: ontomedDeliverableIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+/* OntoMed™ Dark Obsidian Surface System with Subtle Deep-Blue Gradients */
+.ontomed-canvas-bg {
+  background-color: #07111f;
+  background-image: linear-gradient(
+    180deg,
+    #060e1b 0%,
+    #091629 28%,
+    #0b1b33 52%,
+    #081426 78%,
+    #060f1d 100%
+  );
+}
+
+.ontomed-surface-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 197, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 197, 255, 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, rgba(0, 0, 0, 0.85) 25%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, rgba(0, 0, 0, 0.85) 25%, transparent 90%);
+}
+
+.ontomed-glass-panel {
+  background: linear-gradient(
+    152deg,
+    rgba(13, 30, 56, 0.78) 0%,
+    rgba(8, 19, 36, 0.74) 55%,
+    rgba(7, 16, 30, 0.82) 100%
+  );
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 24px 56px -18px rgba(2, 8, 20, 0.76);
+}
+
+.ontomed-glass-strong {
+  background: linear-gradient(
+    152deg,
+    rgba(13, 31, 58, 0.86) 0%,
+    rgba(8, 19, 36, 0.84) 55%,
+    rgba(6, 15, 29, 0.88) 100%
+  );
+  backdrop-filter: blur(26px) saturate(135%);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 26px 64px -18px rgba(2, 8, 20, 0.82);
+}
+
+.ontomed-glass-subtle {
+  background: linear-gradient(
+    152deg,
+    rgba(12, 29, 54, 0.74) 0%,
+    rgba(8, 19, 36, 0.68) 100%
+  );
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 16px 40px -14px rgba(2, 8, 20, 0.66);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ontomed-engine-card,
+  .ontomed-output-enter,
+  .ontomed-wipe-leaving {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .ontomed-engine-card .ontomed-engine-spotlight {
+    display: none;
+  }
+}
