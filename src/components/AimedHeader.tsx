@@ -24,7 +24,7 @@ const PRIMARY_TABS = [
   { label: '首页', sectionId: 'chapter-01' },
   { label: 'OntoMed™', sectionId: 'luoshu-page' },
   { label: '解决方案', sectionId: 'chapter-03' },
-  { label: '可信证据', sectionId: 'chapter-05' },
+  { label: '应用示例', sectionId: 'chapter-04' },
   { label: '关于我们', sectionId: 'about-page' },
 ] as const;
 

@@ -542,26 +542,28 @@ export default function LuoshuAstrolabe3D({
       return p;
     };
 
-    const skyFill =
-      (r0: number, dr: number) =>
+    // Local 3D Starfield Halo clustered strictly around the 3D astrolabe/models (keeps left hero copy clear)
+    const localStarFill =
+      (rxMax: number, ryMax: number, rMin: number) =>
       (_i: number, v: [number, number, number], c: THREE.Color) => {
-        const u = rnd() * 2 - 1;
         const th = rnd() * Math.PI * 2;
-        const r = r0 + rnd() * dr;
-        const s = Math.sqrt(1 - u * u);
-        v[0] = Math.cos(th) * s * r;
-        v[1] = u * r;
-        v[2] = Math.sin(th) * s * r;
-        if (rnd() < 0.36) {
-          c.set('#33D2CF').lerp(new THREE.Color('#ffffff'), 0.45 + rnd() * 0.4);
+        const radialBias = Math.pow(rnd(), 0.72);
+        const rHoriz = rMin + radialBias * (rxMax - rMin);
+        const yTaper = Math.sqrt(Math.max(0.18, 1 - Math.pow(rHoriz / (rxMax + 10), 2)));
+        const yNorm = (rnd() + rnd()) - 1; // triangular distribution in [-1, 1]
+        v[0] = Math.cos(th) * rHoriz;
+        v[1] = 6 + yNorm * ryMax * yTaper;
+        v[2] = Math.sin(th) * rHoriz;
+        if (rnd() < 0.38) {
+          c.set('#33D2CF').lerp(new THREE.Color('#ffffff'), 0.42 + rnd() * 0.44);
         } else {
-          c.set('#A8A9FA').lerp(new THREE.Color('#ffffff'), 0.4 + rnd() * 0.45);
+          c.set('#A8A9FA').lerp(new THREE.Color('#ffffff'), 0.38 + rnd() * 0.46);
         }
       };
 
-    const farStars = makePoints(2500, skyFill(2400, 1800), 2.3, 0.36, false);
+    const farStars = makePoints(320, localStarFill(178, 92, 46), 2.2, 0.44, false);
     scene.add(farStars);
-    const nearStars = makePoints(150, skyFill(2000, 1400), 4.0, 0.58, false);
+    const nearStars = makePoints(56, localStarFill(165, 84, 58), 3.8, 0.64, false);
     scene.add(nearStars);
 
     // Subtle cosmic dust plane matching Image 1 & 2
@@ -1310,13 +1312,13 @@ export default function LuoshuAstrolabe3D({
       if (curHeroStage !== 0) {
         leavingHeroStage = curHeroStage;
         curHeroStage = 0;
-        stageWipeMode = 'cross';
       } else if (leavingHeroStage === null) {
         leavingHeroStage = 0;
-        stageWipeMode = 'sequential';
       }
       stageSwitchAt = performance.now();
-      pendingCamReset = false;
+      stageWipeMode = 'sequential';
+      pendingCamReset = true;
+      pendingStage0Reset = true;
     };
 
     controls.addEventListener('start', () => {
@@ -1394,6 +1396,7 @@ export default function LuoshuAstrolabe3D({
     let stageSwitchAt = -1e9;
     let stageWipeMode: 'cross' | 'sequential' = 'cross';
     let pendingCamReset = false;
+    let pendingStage0Reset = false;
 
     // Raycasting & Hover across the active Hero Stage
     const hit = (): { id: string; sx: number; sy: number; rpx: number } | null => {
@@ -1713,7 +1716,7 @@ export default function LuoshuAstrolabe3D({
           el.style.cursor = '';
           propsRef.current.onHoverTip?.(null);
         }
-        if ((desiredStage === 1 || desiredStage === 2) && isCameraOffHome()) {
+        if (isCameraOffHome()) {
           stageWipeMode = 'sequential';
           pendingCamReset = true;
         } else {
@@ -1722,27 +1725,46 @@ export default function LuoshuAstrolabe3D({
           if (curHeroStage === 1) stage1Ctrl.resetOrientation();
           else if (curHeroStage === 2) stage2Ctrl.resetOrientation();
         }
+        pendingStage0Reset = false;
       }
 
       const stageElapsed = Math.max(0, ts - stageSwitchAt);
       const SEAM_MS = 420;
       const totalSeqMs = 1080;
 
+      const applyStage0DefaultReset = () => {
+        orbitSpinGroup.rotation.y = 0;
+        outerRingsGroup.rotation.y = 0;
+        letterIdx = 0;
+        nextLetterIdx = 1;
+        phase = 'wipeIn';
+        phaseAt = ts;
+        propsRef.current.onActiveLetterChange?.('A');
+      };
+
       if (reduce) {
         if (pendingCamReset) {
           snapCameraToHome();
           pendingCamReset = false;
+        }
+        if (pendingStage0Reset && curHeroStage === 0) {
+          applyStage0DefaultReset();
+          pendingStage0Reset = false;
         }
         if (curHeroStage === 1) stage1Ctrl.resetOrientation();
         else if (curHeroStage === 2) stage2Ctrl.resetOrientation();
         leavingHeroStage = null;
         stageWipeMode = 'cross';
       } else if (stageWipeMode === 'sequential') {
-        if (pendingCamReset && stageElapsed >= SEAM_MS) {
-          snapCameraToHome();
-          pendingCamReset = false;
-        }
         if (stageElapsed >= SEAM_MS) {
+          if (pendingCamReset) {
+            snapCameraToHome();
+            pendingCamReset = false;
+          }
+          if (pendingStage0Reset && curHeroStage === 0) {
+            applyStage0DefaultReset();
+            pendingStage0Reset = false;
+          }
           if (curHeroStage === 1 && leavingHeroStage !== null) stage1Ctrl.resetOrientation();
           else if (curHeroStage === 2 && leavingHeroStage !== null) stage2Ctrl.resetOrientation();
         }
@@ -2063,10 +2085,16 @@ export default function LuoshuAstrolabe3D({
       });
 
       bloom.strength = 0.2 * ga;
-      (farStars.material as THREE.PointsMaterial).opacity = 0.36 * Math.max(0.12, ga);
+      (farStars.material as THREE.PointsMaterial).opacity = 0.44 * ga;
       if (!reduce) {
+        if (autoRotateRamp > 0.005) {
+          farStars.rotation.y += dt * 0.012 * autoRotateRamp;
+          nearStars.rotation.y -= dt * 0.016 * autoRotateRamp;
+        }
         (nearStars.material as THREE.PointsMaterial).opacity =
-          (0.58 + 0.2 * Math.sin(ts * 0.0014)) * Math.max(0.25, ga);
+          (0.62 + 0.2 * Math.sin(ts * 0.0014)) * ga;
+      } else {
+        (nearStars.material as THREE.PointsMaterial).opacity = 0.62 * ga;
       }
 
       if (isSoftwareGl) {
