@@ -63,6 +63,8 @@ export interface PharmaGalaxy3DProps {
   viewOffsetY?: number;
   scaleFactor?: number;
   flyOnFocus?: boolean;
+  transparentBg?: boolean;
+  compactLabels?: boolean;
   storyboard?: GalaxyStoryboardState | null;
   heroSlideIdx?: number;
   amToggleSignal?: number;
@@ -234,6 +236,8 @@ function PharmaGalaxyLegacy3D({
   viewOffsetY = 0,
   scaleFactor = 0.98,
   flyOnFocus = true,
+  transparentBg = false,
+  compactLabels = false,
   storyboard = null,
   onPick,
   onFocusDom,
@@ -258,6 +262,8 @@ function PharmaGalaxyLegacy3D({
     viewOffsetX,
     viewOffsetY,
     scaleFactor,
+    transparentBg,
+    compactLabels,
     storyboard,
     onPick,
     onFocusDom,
@@ -278,6 +284,8 @@ function PharmaGalaxyLegacy3D({
     viewOffsetX,
     viewOffsetY,
     scaleFactor,
+    transparentBg,
+    compactLabels,
     storyboard,
     onPick,
     onFocusDom,
@@ -311,7 +319,7 @@ function PharmaGalaxyLegacy3D({
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
-        alpha: false,
+        alpha: true,
         powerPreference: 'high-performance',
       });
     } catch {
@@ -321,8 +329,15 @@ function PharmaGalaxyLegacy3D({
 
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H);
+    renderer.setClearColor(0x0b192c, propsRef.current.transparentBg ? 0 : 1);
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.domElement.className = 'block w-full h-full outline-none';
+    if (propsRef.current.transparentBg) {
+      const radialMask =
+        'radial-gradient(ellipse 96% 96% at 50% 50%, #000 84%, rgba(0, 0, 0, 0.78) 95%, transparent 100%)';
+      renderer.domElement.style.maskImage = radialMask;
+      renderer.domElement.style.webkitMaskImage = radialMask;
+    }
     el.appendChild(renderer.domElement);
 
     const onContextLost = (ev: Event) => {
@@ -347,6 +362,7 @@ function PharmaGalaxyLegacy3D({
     controls.rotateSpeed = 0.55;
     controls.zoomSpeed = 1.25;
     controls.enableZoom = propsRef.current.zoomEnabled;
+    controls.enablePan = propsRef.current.zoomEnabled;
     controls.minDistance = 50;
     controls.maxDistance = 3200;
     controls.autoRotateSpeed = 0.32;
@@ -633,8 +649,10 @@ function PharmaGalaxyLegacy3D({
       };
 
     const farStars = makePoints(4200, skyFill(2600, 1800), 2.6, 0.48, false);
+    farStars.visible = !propsRef.current.transparentBg;
     scene.add(farStars);
     const nearStars = makePoints(260, skyFill(2300, 1500), 4.8, 0.72, false);
+    nearStars.visible = !propsRef.current.transparentBg;
     scene.add(nearStars);
 
     const galaxyRoot = new THREE.Group();
@@ -954,7 +972,7 @@ function PharmaGalaxyLegacy3D({
     };
 
     const resetCamera = () => {
-      fly(homePos(azimuth()), new THREE.Vector3(0, 0, 0), 1150);
+      fly(homePos(propsRef.current.transparentBg ? 0.5 : azimuth()), new THREE.Vector3(0, 0, 0), 1150);
     };
 
     controls.addEventListener('start', () => {
@@ -977,7 +995,7 @@ function PharmaGalaxyLegacy3D({
 
     // Labels overlay
     const labLayer = document.createElement('div');
-    labLayer.className = 's3-labs';
+    labLayer.className = propsRef.current.compactLabels ? 's3-labs s3-labs-compact' : 's3-labs';
     el.appendChild(labLayer);
 
     const domLabs: DomLabEntry[] = sys.map((s) => {
@@ -1266,6 +1284,12 @@ function PharmaGalaxyLegacy3D({
           show = false;
           for (const idx of tryOrder) {
             const [ax, ay] = slots[idx];
+            if (
+              propsRef.current.transparentBg &&
+              (ax < 6 || ay < 6 || ax + x.w > W - 6 || ay + x.h > H - 6)
+            ) {
+              continue;
+            }
             if (free(ax - 2, ay, x.w + 4, x.h, n)) {
               px = ax;
               py = ay;
@@ -1856,6 +1880,19 @@ function PharmaGalaxyLegacy3D({
         cam.clearViewOffset();
       }
       cam.updateProjectionMatrix();
+      if (!propsRef.current.storyboard) {
+        if (tween?.intro) {
+          tween.p1.copy(homePos(0.5));
+        } else if (
+          !userEngaged &&
+          !tween &&
+          !propsRef.current.selectedId &&
+          !propsRef.current.focusDom
+        ) {
+          cam.position.copy(homePos(azimuth()));
+          controls.target.set(0, 0, 0);
+        }
+      }
       thin.m.resolution.set(W, H);
       thick.m.resolution.set(W, H);
     };
@@ -1901,6 +1938,7 @@ function PharmaGalaxyLegacy3D({
       },
       setZoomEnabled: (enabled: boolean) => {
         controls.enableZoom = enabled;
+        controls.enablePan = enabled;
         if (enabled) {
           tween = null;
         }
@@ -1991,9 +2029,9 @@ function PharmaGalaxyLegacy3D({
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-none transition-opacity duration-700 ${
-        ready ? 'opacity-100' : 'opacity-0'
-      }`}
+      className={`relative h-full w-full transition-opacity duration-700 ${
+        zoomEnabled ? 'touch-none' : 'touch-pan-y'
+      } ${ready ? 'opacity-100' : 'opacity-0'}`}
     />
   );
 }

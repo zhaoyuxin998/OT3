@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
@@ -27,8 +28,7 @@ import {
 } from '../components/ScreenProgressHud';
 import {
   CASE_STUDIES,
-  DATA_ITEM_SUBS,
-  DATA_METRICS,
+  type DataMetricItem,
   GUIDED_DEMO_ROUNDS,
 } from '../data/aimedContent';
 import { fmt, ONTOLOGY_MODEL } from '../data/ontologyData';
@@ -73,38 +73,38 @@ const STORYBOARD_POSES: KeyframePose[] = [
     elevation: 0.64,
     globalOpacity: 1.0,
   },
-  // Screen 2: 核心功能数字 — 微幅扇区摆动 (+14°) + 柔和聚焦「药物研发」星团
+  // Screen 2: 核心功能数字 — 向下滑动时整体比例适度缩小 + 柔和聚焦「药物研发」星团
   {
     focusDoms: ['rd'],
     galaxyScale: 1,
-    viewOffsetX: -0.22,
-    viewOffsetY: -0.08,
-    distScale: 1.12,
+    viewOffsetX: -0.18,
+    viewOffsetY: -0.05,
+    distScale: 1.54,
     rotY: 0.24,
     elevation: 0.56,
-    globalOpacity: 1.0,
+    globalOpacity: 0.88,
   },
-  // Screen 3: AIMed 智能体 — 避让文字区平移 + 反向微摆 (-15°)，聚焦「生物医学基础」星团
+  // Screen 3: AIMed 智能体 — 保持适度缩小比例 + 反向微摆 (-15°)，聚焦「生物医学基础」星团
   {
     focusDoms: ['biomed'],
     galaxyScale: 1,
-    viewOffsetX: 0.24,
-    viewOffsetY: 0.04,
-    distScale: 1.1,
+    viewOffsetX: 0.2,
+    viewOffsetY: 0.03,
+    distScale: 1.58,
     rotY: -0.26,
     elevation: 0.54,
-    globalOpacity: 1.0,
+    globalOpacity: 0.84,
   },
-  // Screen 4: 数据底座 — 右侧平移 + 微摆 (+16°)，聚焦「临床试验」星团
+  // Screen 4: 数据底座 — 背景星系柔隐，交由右侧 60% 独立三维本体星图主导视觉焦点
   {
-    focusDoms: ['clinical'],
+    focusDoms: null,
     galaxyScale: 1,
-    viewOffsetX: -0.24,
-    viewOffsetY: 0.04,
-    distScale: 1.1,
-    rotY: 0.28,
+    viewOffsetX: 0,
+    viewOffsetY: 0,
+    distScale: 1.6,
+    rotY: 0,
     elevation: 0.54,
-    globalOpacity: 1.0,
+    globalOpacity: 0.0,
   },
   // Screen 5: 一个药的宇宙 (PHARMA LIFE) — 背景星系柔隐，交由独立单药 3D 宇宙主导视觉焦点
   {
@@ -112,32 +112,32 @@ const STORYBOARD_POSES: KeyframePose[] = [
     galaxyScale: 1,
     viewOffsetX: 0,
     viewOffsetY: 0,
-    distScale: 1.24,
+    distScale: 1.6,
     rotY: 0,
     elevation: 0.54,
     globalOpacity: 0.0,
   },
-  // Screen 6: 应用场景 — 左下避让 + 微摆 (-14°)，聚焦「注册与市场」星团
+  // Screen 6: 应用场景 — 图一回归（适度缩小比例）+ 微摆 (-14°)，聚焦「注册与市场」星团
   {
     focusDoms: ['market'],
     galaxyScale: 1,
-    viewOffsetX: 0.22,
-    viewOffsetY: -0.1,
-    distScale: 1.12,
+    viewOffsetX: 0.18,
+    viewOffsetY: -0.06,
+    distScale: 1.54,
     rotY: -0.24,
     elevation: 0.52,
-    globalOpacity: 1.0,
+    globalOpacity: 0.86,
   },
-  // Screen 7: 合作生态 + 页脚 — 柔和拉远与微摆 (+10°)，聚焦「人与机构」星团并渐隐至页脚
+  // Screen 7: 合作生态 + 页脚 — 适度缩小比例并柔和拉远，聚焦「人与机构」星团渐隐至页脚
   {
     focusDoms: ['party'],
     galaxyScale: 1,
-    viewOffsetX: -0.2,
-    viewOffsetY: 0.12,
-    distScale: 1.22,
+    viewOffsetX: -0.16,
+    viewOffsetY: 0.08,
+    distScale: 1.62,
     rotY: 0.18,
     elevation: 0.54,
-    globalOpacity: 0.9,
+    globalOpacity: 0.76,
   },
 ];
 
@@ -191,6 +191,24 @@ const CORE_CAPABILITY_METRICS = [
     focusDom: 'reg',
   },
 ] as const;
+
+const DATA_GOVERNANCE_METRICS: DataMetricItem[] = [
+  { id: 'entities', value: '2.6 亿+', label: '实体对象', focusDom: 'rd' },
+  { id: 'relations', value: '3.2 亿+', label: '关系连接', focusDom: 'biomed' },
+  { id: 'compounds', value: '1 亿+', label: '化合物', focusDom: 'rd' },
+  { id: 'patents', value: '2.21 亿', label: '专利', focusDom: 'ip' },
+  { id: 'literature', value: '5,000 万', label: '文献', focusDom: 'content' },
+  { id: 'clinical_objs', value: '277 万+', label: '临床对象', focusDom: 'clinical' },
+];
+
+const DATA_GOVERNANCE_SUBS: Record<string, string> = {
+  entities: '涵盖靶点、药物、适应症与企业主体',
+  relations: '跨库实体语义关联与溯源链路',
+  compounds: '小分子、晶型与化学结构全库校准',
+  patents: '全球主要专利局全文与同族追踪',
+  literature: '国际期刊与核心会议全文文献',
+  clinical_objs: '全球多中心试验与临床结局记录',
+};
 
 const CASE_SHORT_LABELS = ['立项复核', '专利 FTO', '注册核查'] as const;
 
@@ -277,6 +295,14 @@ export default function HomePage({
   const [activeLetter, setActiveLetter] = useState<'A' | 'I' | 'M' | 'E' | 'D'>('A');
   const [hoverTip, setHoverTip] = useState<GalaxyTooltip | null>(null);
   const [viewportSize, setViewportSize] = useState({ w: 1280, h: 800 });
+
+  // Screen 4: Embedded 3D Ontology Galaxy state (#chapter-05 right 60% module)
+  const dataGalaxyBoxRef = useRef<HTMLDivElement | null>(null);
+  const [dataGalaxySize, setDataGalaxySize] = useState({ w: 680, h: 580 });
+  const [dataSelectedId, setDataSelectedId] = useState<string | null>(null);
+  const [dataFocusDom, setDataFocusDom] = useState<string | null>(null);
+  const [dataHoverTip, setDataHoverTip] = useState<GalaxyTooltip | null>(null);
+  const [dataResetSignal, setDataResetSignal] = useState(0);
 
   // Screen 3: Guided Typewriter Auto-Demo state (ONTOMed #chapter-02)
   const [demoAutoPlay, setDemoAutoPlay] = useState(true);
@@ -791,6 +817,22 @@ export default function HomePage({
     };
   }, []);
 
+  useEffect(() => {
+    const el = dataGalaxyBoxRef.current;
+    if (!el) return;
+    const syncSize = () => {
+      setDataGalaxySize({
+        w: Math.max(1, el.clientWidth),
+        h: Math.max(1, el.clientHeight),
+      });
+    };
+    syncSize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const storyboardState: GalaxyStoryboardState = useMemo(() => {
     const { sceneFloat, nearestScene, scrollY, bottomFade } = scrollMeta;
     const clamped = Math.max(0, Math.min(STORYBOARD_POSES.length - 1, sceneFloat));
@@ -828,7 +870,7 @@ export default function HomePage({
     const highlightOrbitDoms = isScreen1 ? null : pNearest.focusDoms;
     const labelMode: GalaxyStoryboardState['labelMode'] = isScreen1
       ? 'screen1'
-      : sceneFloat >= 5.5 && bottomFade > 0.45
+      : finalOpacity < 0.08 || (sceneFloat >= 5.5 && bottomFade > 0.45)
         ? 'none'
         : 'focusedNodesOnly';
 
@@ -853,7 +895,9 @@ export default function HomePage({
       maxNodeLabels: 3,
       interactiveHero: nearestScene === 0 && scrollY < 28,
       interactivePick:
-        nearestScene !== 4 && !(nearestScene === 6 && bottomFade > 0.45),
+        nearestScene !== 3 &&
+        nearestScene !== 4 &&
+        !(nearestScene === 6 && bottomFade > 0.45),
     };
   }, [scrollMeta, manualFocusDom]);
 
@@ -913,6 +957,7 @@ export default function HomePage({
   }, [selectedId, manualFocusDom]);
 
   const canInteract3D =
+    scrollMeta.nearestScene !== 3 &&
     scrollMeta.nearestScene !== 4 &&
     !(scrollMeta.nearestScene === 6 && scrollMeta.bottomFade > 0.45);
 
@@ -1555,18 +1600,18 @@ export default function HomePage({
         </section>
 
         {/* ============================================================
-            SCREEN 4: 数据底座（1:1 复刻 aimed1214 #chapter-05 4×2 网格大卡片）
+            SCREEN 4: 数据底座 · 医药数据治理（上方横向标题 + 下方左 40% 卡片 : 右 60% 三维本体星图）
             ============================================================ */}
         <section
           id="chapter-05"
           ref={screen4Ref}
           data-revealed={revealedSections.s4 ? 'true' : 'false'}
-          aria-label="第 4 屏：医药与可信机制及 AIMed 数据底座"
-          className="scroll-reveal-group relative mx-auto flex min-h-screen max-w-7xl items-center px-5 md:px-10 py-20"
+          aria-label="第 4 屏：医药数据治理与三维本体星图"
+          className="scroll-reveal-group relative mx-auto flex min-h-screen max-w-7xl items-center px-5 md:px-10 py-16 md:py-20"
         >
-          {/* Full max-w-7xl width matching Screen 2 & Screen 3; external header matching 应用示例 */}
           <div ref={reveal4Ref} className="w-full space-y-6">
-            <div className="pointer-events-auto">
+            {/* Top Full-Width Horizontal Header (matching 医药本体动态切片) */}
+            <div className="pointer-events-auto space-y-2.5">
               <div
                 style={{ '--reveal-delay': '0ms' } as CSSProperties}
                 className="scroll-reveal-tier flex items-center gap-2.5 text-xs font-semibold text-[#33D2CF]"
@@ -1575,27 +1620,116 @@ export default function HomePage({
                   className="inline-block w-5 h-px bg-gradient-to-r from-[#33D2CF] to-[#A8A9FA]"
                   aria-hidden="true"
                 />
-                <span>医药与可信机制 · AIMed 数据底座</span>
+                <span>医药数据治理</span>
               </div>
+
               <h2
                 style={{ '--reveal-delay': '120ms' } as CSSProperties}
-                className="scroll-reveal-tier mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white"
+                className="scroll-reveal-tier text-2xl sm:text-3xl font-bold tracking-tight text-white"
               >
                 从一个产品查到相关研究记录
               </h2>
+
               <p
                 style={{ '--reveal-delay': '220ms' } as CSSProperties}
-                className="scroll-reveal-tier mt-2.5 text-xs sm:text-sm text-slate-200 max-w-3xl leading-relaxed"
+                className="scroll-reveal-tier text-xs sm:text-sm text-slate-200 leading-relaxed lg:whitespace-nowrap"
               >
-                公司持续维护业内领先的转化医学数据底座，覆盖150+国家/地区，为Agent RaaS平台提供合规、权威、全面的数据支撑
+                经校准、验真、更新三道工序，每条数据可溯源并直接参与推理，让不同部门能够在各自权限范围内使用口径一致的专业信息。
               </p>
             </div>
 
-            <AimedDataMatrix
-              metrics={DATA_METRICS}
-              subtitles={DATA_ITEM_SUBS}
-              onSelectMetric={() => onOpenModal({ kind: 'data' })}
-            />
+            {/* Bottom 40% : 60% Split — Left 2x3 Interactive Matrix Cards + Right 3D Galaxy */}
+            <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
+              <AimedDataMatrix
+                metrics={DATA_GOVERNANCE_METRICS}
+                subtitles={DATA_GOVERNANCE_SUBS}
+                columns={2}
+                onSelectMetric={() => onOpenModal({ kind: 'data' })}
+              />
+
+              {/* Right 60%: Unboxed Transparent 3D Ontology Galaxy */}
+              <div
+                ref={dataGalaxyBoxRef}
+                style={{ '--reveal-delay': '260ms' } as CSSProperties}
+                className="scroll-reveal-tier pointer-events-auto relative h-[400px] sm:h-[480px] lg:h-[580px] w-full overflow-hidden"
+              >
+                <PharmaGalaxy3D
+                  model={ONTOLOGY_MODEL}
+                  selectedId={dataSelectedId}
+                  focusDom={dataFocusDom}
+                  scope="top"
+                  flow={true}
+                  autoRotate={true}
+                  zoomEnabled={false}
+                  flyOnFocus={false}
+                  scaleFactor={0.85}
+                  viewOffsetY={0.045}
+                  resetSignal={dataResetSignal}
+                  transparentBg={true}
+                  compactLabels={true}
+                  onPick={(id) => {
+                    setDataSelectedId(id);
+                    if (!id) setDataFocusDom(null);
+                  }}
+                  onFocusDom={(d) => {
+                    const nextDom = dataFocusDom === d ? null : d;
+                    setDataFocusDom(nextDom);
+                    if (nextDom) {
+                      const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
+                      setDataSelectedId(leadNode ? leadNode.id : null);
+                    } else {
+                      setDataSelectedId(null);
+                    }
+                  }}
+                  onHoverTip={setDataHoverTip}
+                />
+
+                <GalaxyTooltipCard
+                  tip={dataHoverTip}
+                  model={ONTOLOGY_MODEL}
+                  containerWidth={dataGalaxySize.w}
+                  containerHeight={dataGalaxySize.h}
+                />
+              </div>
+            </div>
+
+            {/* Bottom Interactive Guide + Seamless Transition to Screen 5 (医药本体动态切片) */}
+            <div
+              style={{ '--reveal-delay': '340ms' } as CSSProperties}
+              className="scroll-reveal-tier pointer-events-auto glass-panel-subtle rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-1.5 text-slate-200 font-medium">
+                  <Orbit className="h-3.5 w-3.5 text-[#33D2CF]" aria-hidden="true" />
+                  <span>左键拖拽 360° 探索本体星图</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-slate-300">
+                  <Sparkles className="h-3.5 w-3.5 text-[#A8A9FA]" aria-hidden="true" />
+                  <span>悬停或点击节点查看实体关系 · 点击左侧指标查看底座明细</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDataSelectedId(null);
+                    setDataFocusDom(null);
+                    setDataResetSignal((n) => n + 1);
+                  }}
+                  className="aimed-press inline-flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3 text-[#33D2CF]" aria-hidden="true" />
+                  <span>重置视角</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onNavigateSection('chapter-pharma-life')}
+                className="aimed-press inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-medium text-[#33D2CF] hover:text-[#7CE7E5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>以单药穿透亿级数据 · 进入本体动态切片</span>
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </section>
 
