@@ -298,6 +298,7 @@ function PharmaGalaxyLegacy3D({
     flyToDomain: (dom: string | null) => void;
     resetView: () => void;
     setZoomEnabled: (enabled: boolean) => void;
+    syncViewport: () => void;
   } | null>(null);
 
   useEffect(() => {
@@ -329,15 +330,9 @@ function PharmaGalaxyLegacy3D({
 
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H);
-    renderer.setClearColor(0x0b192c, propsRef.current.transparentBg ? 0 : 1);
+    renderer.setClearColor(0x000000, propsRef.current.transparentBg ? 0 : 1);
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.domElement.className = 'block w-full h-full outline-none';
-    if (propsRef.current.transparentBg) {
-      const radialMask =
-        'radial-gradient(ellipse 96% 96% at 50% 50%, #000 84%, rgba(0, 0, 0, 0.78) 95%, transparent 100%)';
-      renderer.domElement.style.maskImage = radialMask;
-      renderer.domElement.style.webkitMaskImage = radialMask;
-    }
     el.appendChild(renderer.domElement);
 
     const onContextLost = (ev: Event) => {
@@ -346,7 +341,7 @@ function PharmaGalaxyLegacy3D({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b192c);
+    scene.background = propsRef.current.transparentBg ? null : new THREE.Color(0x0b192c);
 
     // Subtle studio lighting rig complementing custom Fresnel sphere shaders
     scene.add(new THREE.AmbientLight(0xdff7f7, 0.35));
@@ -1840,7 +1835,7 @@ function PharmaGalaxyLegacy3D({
         if (!sb) dust.rotation.y -= dt * 0.006;
       }
 
-      if (isSoftwareGl) {
+      if (isSoftwareGl || propsRef.current.transparentBg) {
         renderer.render(scene, cam);
       } else {
         composer.render();
@@ -1943,6 +1938,10 @@ function PharmaGalaxyLegacy3D({
           tween = null;
         }
       },
+      syncViewport: () => {
+        resize();
+        kick();
+      },
     };
 
     resize();
@@ -2008,6 +2007,10 @@ function PharmaGalaxyLegacy3D({
   useEffect(() => {
     sceneCtrlRef.current?.setZoomEnabled(zoomEnabled);
   }, [zoomEnabled]);
+
+  useEffect(() => {
+    sceneCtrlRef.current?.syncViewport();
+  }, [viewOffsetX, viewOffsetY, scaleFactor]);
 
   useEffect(() => {
     if (resetSignal > 0) {

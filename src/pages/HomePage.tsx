@@ -1167,7 +1167,13 @@ export default function HomePage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate(activeSlide.ctaRoute as AppRoute)}
+                  onClick={() => {
+                    if (activeSlide.ctaRoute.startsWith('#')) {
+                      onNavigateSection(activeSlide.ctaRoute.slice(1));
+                    } else {
+                      onNavigate(activeSlide.ctaRoute as AppRoute);
+                    }
+                  }}
                   className="aimed-press cursor-pointer whitespace-nowrap rounded-lg border border-white/25 bg-[#0B192C]/45 px-5 py-2.5 text-sm font-medium text-slate-100 transition-[border-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#33D2CF]/60 hover:text-white"
                 >
                   {activeSlide.ctaLabel}
@@ -1600,16 +1606,64 @@ export default function HomePage({
         </section>
 
         {/* ============================================================
-            SCREEN 4: 数据底座 · 医药数据治理（上方横向标题 + 下方左 40% 卡片 : 右 60% 三维本体星图）
+            SCREEN 4: 数据底座 · 医药数据治理（无框全幅 3D 底层星图 + 上方横向标题 + 下方左 40% 卡片）
             ============================================================ */}
         <section
           id="chapter-05"
           ref={screen4Ref}
           data-revealed={revealedSections.s4 ? 'true' : 'false'}
           aria-label="第 4 屏：医药数据治理与三维本体星图"
-          className="scroll-reveal-group relative mx-auto flex min-h-screen max-w-7xl items-center px-5 md:px-10 py-16 md:py-20"
+          className="scroll-reveal-group relative flex min-h-screen flex-col justify-center overflow-x-clip py-16 md:py-20"
         >
-          <div ref={reveal4Ref} className="w-full space-y-6">
+          {/* Full-Section Unconstrained Transparent 3D Ontology Galaxy (desktop lg+ spans full section behind open right space; mobile stacks inline) */}
+          <div
+            ref={dataGalaxyBoxRef}
+            className="pointer-events-auto relative order-2 mt-4 h-[380px] w-full sm:h-[440px] lg:absolute lg:inset-0 lg:z-0 lg:mt-0 lg:h-auto"
+          >
+            <PharmaGalaxy3D
+              model={ONTOLOGY_MODEL}
+              selectedId={dataSelectedId}
+              focusDom={dataFocusDom}
+              scope="top"
+              flow={true}
+              autoRotate={true}
+              zoomEnabled={false}
+              flyOnFocus={false}
+              scaleFactor={0.9}
+              viewOffsetX={viewportSize.w >= 1024 ? -0.19 : 0}
+              viewOffsetY={viewportSize.w >= 1024 ? 0.02 : 0}
+              resetSignal={dataResetSignal}
+              transparentBg={true}
+              compactLabels={true}
+              onPick={(id) => {
+                setDataSelectedId(id);
+                if (!id) setDataFocusDom(null);
+              }}
+              onFocusDom={(d) => {
+                const nextDom = dataFocusDom === d ? null : d;
+                setDataFocusDom(nextDom);
+                if (nextDom) {
+                  const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
+                  setDataSelectedId(leadNode ? leadNode.id : null);
+                } else {
+                  setDataSelectedId(null);
+                }
+              }}
+              onHoverTip={setDataHoverTip}
+            />
+
+            <GalaxyTooltipCard
+              tip={dataHoverTip}
+              model={ONTOLOGY_MODEL}
+              containerWidth={dataGalaxySize.w}
+              containerHeight={dataGalaxySize.h}
+            />
+          </div>
+
+          <div
+            ref={reveal4Ref}
+            className="relative z-10 pointer-events-none mx-auto w-full max-w-7xl px-5 md:px-10 space-y-6"
+          >
             {/* Top Full-Width Horizontal Header (matching 医药本体动态切片) */}
             <div className="pointer-events-auto space-y-2.5">
               <div
@@ -1638,7 +1692,7 @@ export default function HomePage({
               </p>
             </div>
 
-            {/* Bottom 40% : 60% Split — Left 2x3 Interactive Matrix Cards + Right 3D Galaxy */}
+            {/* Middle 40% : 60% Split — Left 2x3 Interactive Matrix Cards + Open Right Pass-Through Area */}
             <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
               <AimedDataMatrix
                 metrics={DATA_GOVERNANCE_METRICS}
@@ -1647,58 +1701,15 @@ export default function HomePage({
                 onSelectMetric={() => onOpenModal({ kind: 'data' })}
               />
 
-              {/* Right 60%: Unboxed Transparent 3D Ontology Galaxy */}
-              <div
-                ref={dataGalaxyBoxRef}
-                style={{ '--reveal-delay': '260ms' } as CSSProperties}
-                className="scroll-reveal-tier pointer-events-auto relative h-[400px] sm:h-[480px] lg:h-[580px] w-full overflow-hidden"
-              >
-                <PharmaGalaxy3D
-                  model={ONTOLOGY_MODEL}
-                  selectedId={dataSelectedId}
-                  focusDom={dataFocusDom}
-                  scope="top"
-                  flow={true}
-                  autoRotate={true}
-                  zoomEnabled={false}
-                  flyOnFocus={false}
-                  scaleFactor={0.85}
-                  viewOffsetY={0.045}
-                  resetSignal={dataResetSignal}
-                  transparentBg={true}
-                  compactLabels={true}
-                  onPick={(id) => {
-                    setDataSelectedId(id);
-                    if (!id) setDataFocusDom(null);
-                  }}
-                  onFocusDom={(d) => {
-                    const nextDom = dataFocusDom === d ? null : d;
-                    setDataFocusDom(nextDom);
-                    if (nextDom) {
-                      const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
-                      setDataSelectedId(leadNode ? leadNode.id : null);
-                    } else {
-                      setDataSelectedId(null);
-                    }
-                  }}
-                  onHoverTip={setDataHoverTip}
-                />
-
-                <GalaxyTooltipCard
-                  tip={dataHoverTip}
-                  model={ONTOLOGY_MODEL}
-                  containerWidth={dataGalaxySize.w}
-                  containerHeight={dataGalaxySize.h}
-                />
-              </div>
+              <div className="hidden min-h-[500px] pointer-events-none lg:block" aria-hidden="true" />
             </div>
 
-            {/* Bottom Interactive Guide + Seamless Transition to Screen 5 (医药本体动态切片) */}
+            {/* Bottom Interactive Guide + Reset View + Enter 3D Ontology Workbench + Next Section */}
             <div
               style={{ '--reveal-delay': '340ms' } as CSSProperties}
               className="scroll-reveal-tier pointer-events-auto glass-panel-subtle rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300">
                 <span className="inline-flex items-center gap-1.5 text-slate-200 font-medium">
                   <Orbit className="h-3.5 w-3.5 text-[#33D2CF]" aria-hidden="true" />
                   <span>左键拖拽 360° 探索本体星图</span>
@@ -1707,18 +1718,33 @@ export default function HomePage({
                   <Sparkles className="h-3.5 w-3.5 text-[#A8A9FA]" aria-hidden="true" />
                   <span>悬停或点击节点查看实体关系 · 点击左侧指标查看底座明细</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDataSelectedId(null);
-                    setDataFocusDom(null);
-                    setDataResetSignal((n) => n + 1);
-                  }}
-                  className="aimed-press inline-flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3 text-[#33D2CF]" aria-hidden="true" />
-                  <span>重置视角</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDataSelectedId(null);
+                      setDataFocusDom(null);
+                      setDataResetSignal((n) => n + 1);
+                    }}
+                    className="aimed-press inline-flex items-center gap-1 rounded-md bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3 text-[#33D2CF]" aria-hidden="true" />
+                    <span>重置视角</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate(
+                        '/ontology',
+                        dataSelectedId ? { node: dataSelectedId } : undefined,
+                      )
+                    }
+                    className="aimed-press inline-flex items-center gap-1 rounded-md border border-[#33D2CF]/35 bg-[#0B9E9B]/15 px-2.5 py-1 text-[11px] font-medium text-[#33D2CF] hover:border-[#33D2CF]/65 hover:bg-[#0B9E9B]/25 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>进入三维本体星图</span>
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <button

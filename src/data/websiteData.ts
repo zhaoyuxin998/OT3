@@ -41,7 +41,7 @@ export const HERO_SLIDES: HeroSlide[] = [
       '融合 102 类医药本体标准、自动化清洗质控与领域推理算法，打通全球专利、临床与监管数据，筑牢决策底座。',
     focusDom: 'clinical',
     ctaLabel: '进入三维本体星图',
-    ctaRoute: '/ontology',
+    ctaRoute: '#chapter-05',
   },
 ];
 
