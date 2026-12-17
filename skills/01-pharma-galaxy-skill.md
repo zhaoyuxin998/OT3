@@ -4021,7 +4021,8 @@ export default function LuoshuAstrolabe3D({
         let px = c.sx + ux * (gap + lw * 0.45) - lw * 0.5;
         let py = c.sy + uy * (gap + lh * 0.45) - lh * 0.5;
 
-        const minX = W >= 1024 && sb?.interactiveHero ? W * 0.45 : 10;
+        const minX =
+          W >= 1024 && sb?.interactiveHero && (sb.viewOffsetX ?? 0) < -0.05 ? W * 0.45 : 14;
         px = Math.max(minX, Math.min(W - lw - 14, px));
         py = Math.max(76, Math.min(H - lh - 18, py));
 
