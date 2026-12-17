@@ -281,7 +281,7 @@ export function ScreenProgressHud({
 
       {!isFinalScreen && activeScreen && (
         <div
-          className="hidden sm:block absolute bottom-5 right-5 md:bottom-7 md:right-8 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="hidden sm:block absolute bottom-5 right-[168px] md:bottom-7 md:right-[180px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             opacity: bottomPromptOpacity,
             pointerEvents: bottomPromptOpacity > 0.1 ? 'auto' : 'none',

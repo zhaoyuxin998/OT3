@@ -62,16 +62,21 @@ export interface PharmaGalaxy3DProps {
   viewOffsetX?: number;
   viewOffsetY?: number;
   scaleFactor?: number;
+  fitToContainer?: boolean;
   flyOnFocus?: boolean;
+  skipIntro?: boolean;
   transparentBg?: boolean;
   compactLabels?: boolean;
+  labelVariant?: 'default' | 'compact' | 'modal';
   storyboard?: GalaxyStoryboardState | null;
   heroSlideIdx?: number;
   amToggleSignal?: number;
   onActiveLetterChange?: (letter: 'A' | 'I' | 'M' | 'E' | 'D') => void;
   onPick?: (id: string | null, anchor?: { x: number; y: number }) => void;
+  onEmptyClick?: () => void;
   onFocusDom?: (dom: string, anchor?: { x: number; y: number }) => void;
   onHoverTip?: (tip: GalaxyTooltip | null) => void;
+  onTargetScreenPos?: (pos: { x: number; y: number; r: number } | null) => void;
 }
 
 interface SysCluster {
@@ -235,13 +240,18 @@ function PharmaGalaxyLegacy3D({
   viewOffsetX = 0,
   viewOffsetY = 0,
   scaleFactor = 0.98,
+  fitToContainer = false,
   flyOnFocus = true,
+  skipIntro = false,
   transparentBg = false,
   compactLabels = false,
+  labelVariant,
   storyboard = null,
   onPick,
+  onEmptyClick,
   onFocusDom,
   onHoverTip,
+  onTargetScreenPos,
 }: PharmaGalaxy3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
@@ -262,12 +272,17 @@ function PharmaGalaxyLegacy3D({
     viewOffsetX,
     viewOffsetY,
     scaleFactor,
+    fitToContainer,
+    skipIntro,
     transparentBg,
     compactLabels,
+    labelVariant,
     storyboard,
     onPick,
+    onEmptyClick,
     onFocusDom,
     onHoverTip,
+    onTargetScreenPos,
   });
   propsRef.current = {
     model,
@@ -284,12 +299,17 @@ function PharmaGalaxyLegacy3D({
     viewOffsetX,
     viewOffsetY,
     scaleFactor,
+    fitToContainer,
+    skipIntro,
     transparentBg,
     compactLabels,
+    labelVariant,
     storyboard,
     onPick,
+    onEmptyClick,
     onFocusDom,
     onHoverTip,
+    onTargetScreenPos,
   };
 
   const sceneCtrlRef = useRef<{
@@ -558,6 +578,7 @@ function PharmaGalaxyLegacy3D({
     }
 
     const ext = Math.max(...sys.map((s) => Math.hypot(s.pos.x, s.pos.z) + s.rad)) + 14;
+    const yExt = Math.max(...sys.map((s) => Math.abs(s.pos.y) + s.rad * 0.65)) + 30;
     const LK: SimLink[] = M.draw.map((l) => {
       const a = byId[l.f];
       const b = byId[l.t];
@@ -884,10 +905,24 @@ function PharmaGalaxyLegacy3D({
     let userEngaged = false;
     let lastScrollProg = propsRef.current.scrollProgress || 0;
 
-    const elev = () => Math.max(0.6, Math.min(0.96, 0.62 + (1.75 - W / H) * 0.42));
+    const elev = () => {
+      if (propsRef.current.fitToContainer) {
+        return Math.max(0.56, Math.min(0.84, 0.56 + (1.75 - W / H) * 0.28));
+      }
+      return Math.max(0.6, Math.min(0.96, 0.62 + (1.75 - W / H) * 0.42));
+    };
     const baseDist = () => {
       const v = Math.tan((FOV * Math.PI) / 360);
       const hz = v * (W / H);
+      if (propsRef.current.fitToContainer) {
+        const elAng = elev();
+        const fill = 0.78;
+        const cosE = Math.cos(elAng);
+        const sinE = Math.sin(elAng);
+        const dHoriz = Math.hypot(ext / (hz * fill), ext * cosE);
+        const dVert = ext * cosE + (ext * sinE + yExt * cosE) / (v * fill);
+        return Math.max(dHoriz, dVert, ext / (v * fill));
+      }
       return Math.max(ext / hz, (ext * Math.sin(elev()) + 70) / v);
     };
     const homeDist = () =>
@@ -976,7 +1011,7 @@ function PharmaGalaxyLegacy3D({
     });
 
     // Intro sweep
-    if (reduce) {
+    if (reduce || propsRef.current.skipIntro) {
       cam.position.copy(homePos(0.5));
       controls.target.set(0, 0, 0);
     } else {
@@ -990,7 +1025,14 @@ function PharmaGalaxyLegacy3D({
 
     // Labels overlay
     const labLayer = document.createElement('div');
-    labLayer.className = propsRef.current.compactLabels ? 's3-labs s3-labs-compact' : 's3-labs';
+    const effLabVariant =
+      propsRef.current.labelVariant ?? (propsRef.current.compactLabels ? 'compact' : 'default');
+    labLayer.className =
+      effLabVariant === 'compact'
+        ? 's3-labs s3-labs-compact'
+        : effLabVariant === 'modal'
+          ? 's3-labs s3-labs-modal'
+          : 's3-labs';
     el.appendChild(labLayer);
 
     const domLabs: DomLabEntry[] = sys.map((s) => {
@@ -1031,10 +1073,17 @@ function PharmaGalaxyLegacy3D({
       return { n, el: div, w: 0, h: 0, on: false, pr: 0, slot: 0, hot: false };
     });
 
-    [...domLabs, ...labs].forEach((x) => {
-      x.w = x.el.offsetWidth;
-      x.h = x.el.offsetHeight;
-    });
+    const measureLabels = () => {
+      if (!labLayer.isConnected) return;
+      [...domLabs, ...labs].forEach((x) => {
+        x.w = x.el.offsetWidth;
+        x.h = x.el.offsetHeight;
+      });
+    };
+    measureLabels();
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(measureLabels).catch(() => {});
+    }
 
     const project = (p: THREE.Vector3, out: { sx: number; sy: number; vis: boolean; dist: number }) => {
       const gs = propsRef.current.storyboard?.galaxyScale ?? 1;
@@ -1197,10 +1246,16 @@ function PharmaGalaxyLegacy3D({
         const px = Math.max(12, Math.min(W - x.w - 12, tmpProj.sx - x.w / 2));
         let py = tmpProj.sy - rp - x.h - 4;
         if (py < 12) py = tmpProj.sy + rp + 4;
+        if (propsRef.current.fitToContainer || propsRef.current.transparentBg) {
+          py = Math.max(12, Math.min(H - x.h - 12, py));
+        }
         let show =
           sDomL && tmpProj.vis && px > -x.w && px < W && py > -x.h && py < H;
         if (show && labelMode !== 'spotlight' && labelMode !== 'focusedCluster' && !free(px, py, x.w, x.h)) {
           py = tmpProj.sy + rp + 4;
+          if (propsRef.current.fitToContainer || propsRef.current.transparentBg) {
+            py = Math.max(12, Math.min(H - x.h - 12, py));
+          }
           show = py < H && free(px, py, x.w, x.h);
         }
         put(x, show, px, py, act && s.on ? 1 : domAlpha);
@@ -1208,6 +1263,8 @@ function PharmaGalaxyLegacy3D({
       });
 
       let shownFocusedCount = 0;
+      let shownCompactCount = 0;
+      const isCompactMode = !!propsRef.current.compactLabels && !act;
       const perDomCount: Record<string, number> = {};
       const perDomLimit = hiDomSet && hiDomSet.size > 1 ? Math.max(1, Math.ceil(maxNodeLabels / hiDomSet.size)) : maxNodeLabels;
 
@@ -1255,7 +1312,12 @@ function PharmaGalaxyLegacy3D({
             return;
           }
         }
+        if (isCompactMode && shownCompactCount >= 14) {
+          put(x, false, 0, 0, 0);
+          return;
+        }
         const activeOrLit = sbWeights ? nodeAlpha > 0.02 || !!act : n.on;
+        const minRpx = labelMode === 'focusedCluster' ? 1.8 : isCompactMode ? 3.5 : 2.6;
         let show =
           sNodeL &&
           n.vis &&
@@ -1264,7 +1326,7 @@ function PharmaGalaxyLegacy3D({
           n.sx < W &&
           n.sy > 0 &&
           n.sy < H &&
-          (n.rpx > (labelMode === 'focusedCluster' ? 1.8 : 2.6) || !!act);
+          (n.rpx > minRpx || !!act);
         let px = 0;
         let py = 0;
         if (show) {
@@ -1297,6 +1359,9 @@ function PharmaGalaxyLegacy3D({
         if (show && labelMode === 'focusedNodesOnly') {
           shownFocusedCount += 1;
           perDomCount[n.dom] = (perDomCount[n.dom] || 0) + 1;
+        }
+        if (show && isCompactMode) {
+          shownCompactCount += 1;
         }
         put(x, show, px, py, nodeAlpha);
       });
@@ -1539,7 +1604,9 @@ function PharmaGalaxyLegacy3D({
       if (id !== hoverId) {
         hoverId = id;
         dirty = true;
-        el.style.cursor = id ? 'pointer' : '';
+      }
+      if (!down?.moved) {
+        el.style.cursor = id ? 'pointer' : propsRef.current.onEmptyClick ? 'pointer' : '';
       }
       propsRef.current.onHoverTip?.(n && id ? { id, x: n.sx, y: n.sy + n.rpx } : null);
     };
@@ -1549,6 +1616,7 @@ function PharmaGalaxyLegacy3D({
       ptr = { x: e.clientX - r.left, y: e.clientY - r.top };
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
         down.moved = true;
+        el.style.cursor = 'grabbing';
       }
     };
     const onLeave = () => {
@@ -1556,9 +1624,9 @@ function PharmaGalaxyLegacy3D({
       if (hoverId) {
         hoverId = null;
         dirty = true;
-        el.style.cursor = '';
         propsRef.current.onHoverTip?.(null);
       }
+      el.style.cursor = '';
     };
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY, at: performance.now(), moved: false };
@@ -1566,6 +1634,7 @@ function PharmaGalaxyLegacy3D({
     const onUp = (e: PointerEvent) => {
       const d = down;
       down = null;
+      el.style.cursor = hoverId || propsRef.current.onEmptyClick ? 'pointer' : '';
       if (!d || d.moved || e.button !== 0 || performance.now() - d.at > 600) return;
       const curSb = propsRef.current.storyboard;
       if (curSb && !curSb.interactiveHero && !curSb.interactivePick) return;
@@ -1580,6 +1649,7 @@ function PharmaGalaxyLegacy3D({
         });
       } else {
         propsRef.current.onPick?.(null);
+        propsRef.current.onEmptyClick?.();
       }
     };
 
@@ -1627,6 +1697,8 @@ function PharmaGalaxyLegacy3D({
       opacity: propsRef.current.storyboard?.globalOpacity ?? 1,
       lookAt: new THREE.Vector3(0, 0, 0),
     };
+    let lastTargetAnchor: { key: string; x: number; y: number; r: number } | null = null;
+    const domProjOut = { sx: 0, sy: 0, vis: false, dist: 0 };
 
     const frame = (ts: number) => {
       raf = 0;
@@ -1842,6 +1914,49 @@ function PharmaGalaxyLegacy3D({
       }
       layoutLabels();
 
+      const targetCb = propsRef.current.onTargetScreenPos;
+      if (targetCb) {
+        if (selId && byId[selId]) {
+          const tn = byId[selId];
+          if (tn.vis) {
+            const key = `n:${selId}`;
+            if (
+              !lastTargetAnchor ||
+              lastTargetAnchor.key !== key ||
+              Math.abs(lastTargetAnchor.x - tn.sx) > 1.2 ||
+              Math.abs(lastTargetAnchor.y - tn.sy) > 1.2 ||
+              Math.abs(lastTargetAnchor.r - tn.rpx) > 1.2
+            ) {
+              lastTargetAnchor = { key, x: tn.sx, y: tn.sy, r: tn.rpx };
+              targetCb({ x: tn.sx, y: tn.sy, r: tn.rpx });
+            }
+          }
+        } else if (fDom) {
+          const tsCluster = sys.find((x) => x.d === fDom);
+          if (tsCluster) {
+            project(tsCluster.pos, domProjOut);
+            if (domProjOut.vis) {
+              const k = H / 2 / Math.tan((cam.fov * Math.PI) / 360);
+              const gs = propsRef.current.storyboard?.galaxyScale ?? 1;
+              const dr = Math.min(80, ((tsCluster.rad * gs * k) / Math.max(1, domProjOut.dist)) * 0.45);
+              const key = `d:${fDom}`;
+              if (
+                !lastTargetAnchor ||
+                lastTargetAnchor.key !== key ||
+                Math.abs(lastTargetAnchor.x - domProjOut.sx) > 1.2 ||
+                Math.abs(lastTargetAnchor.y - domProjOut.sy) > 1.2
+              ) {
+                lastTargetAnchor = { key, x: domProjOut.sx, y: domProjOut.sy, r: dr };
+                targetCb({ x: domProjOut.sx, y: domProjOut.sy, r: dr });
+              }
+            }
+          }
+        } else if (lastTargetAnchor !== null) {
+          lastTargetAnchor = null;
+          targetCb(null);
+        }
+      }
+
       const allowHover = !sb || sb.interactiveHero || sb.interactivePick;
       if (ptr && !down && allowHover) setHover(hit());
       else if (!allowHover && hoverId) setHover(null);
@@ -1962,6 +2077,7 @@ function PharmaGalaxyLegacy3D({
       el.removeEventListener('wheel', onWheelForward);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       propsRef.current.onHoverTip?.(null);
+      propsRef.current.onTargetScreenPos?.(null);
       controls.dispose();
       scene.traverse((o) => {
         if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose();
@@ -2010,7 +2126,7 @@ function PharmaGalaxyLegacy3D({
 
   useEffect(() => {
     sceneCtrlRef.current?.syncViewport();
-  }, [viewOffsetX, viewOffsetY, scaleFactor]);
+  }, [viewOffsetX, viewOffsetY, scaleFactor, fitToContainer]);
 
   useEffect(() => {
     if (resetSignal > 0) {

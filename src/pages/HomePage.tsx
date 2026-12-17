@@ -41,7 +41,7 @@ interface HomePageProps {
 }
 
 const HOME_SCREENS: readonly ScreenNavItem[] = [
-  { id: 'chapter-01', code: '01', label: '三维本体星图' },
+  { id: 'chapter-01', code: '01', label: '首页' },
   { id: 'chapter-capabilities', code: '02', label: '核心优势' },
   { id: 'chapter-02', code: '03', label: 'OntoMed™' },
   { id: 'chapter-05', code: '04', label: '数据底座' },
@@ -67,8 +67,8 @@ const STORYBOARD_POSES: KeyframePose[] = [
     focusDoms: null,
     galaxyScale: 1,
     viewOffsetX: -0.18,
-    viewOffsetY: 0.01,
-    distScale: 1.38,
+    viewOffsetY: 0.05,
+    distScale: 1.4,
     rotY: 0,
     elevation: 0.64,
     globalOpacity: 1.0,
@@ -834,72 +834,33 @@ export default function HomePage({
   }, []);
 
   const storyboardState: GalaxyStoryboardState = useMemo(() => {
-    const { sceneFloat, nearestScene, scrollY, bottomFade } = scrollMeta;
-    const clamped = Math.max(0, Math.min(STORYBOARD_POSES.length - 1, sceneFloat));
-    const i0 = Math.floor(clamped);
-    const i1 = Math.min(STORYBOARD_POSES.length - 1, i0 + 1);
-    const rawT = clamped - i0;
-    const t =
-      rawT < 0.5
-        ? 4 * rawT * rawT * rawT
-        : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
-
-    const p0 = STORYBOARD_POSES[i0];
-    const p1 = STORYBOARD_POSES[i1];
-    const pNearest = STORYBOARD_POSES[nearestScene] ?? STORYBOARD_POSES[0];
-
-    const galaxyScale = lerpNum(p0.galaxyScale, p1.galaxyScale, t);
-    const viewOffsetX = lerpNum(p0.viewOffsetX, p1.viewOffsetX, t);
-    const viewOffsetY = lerpNum(p0.viewOffsetY, p1.viewOffsetY, t);
-    const distScale = lerpNum(p0.distScale, p1.distScale, t);
-    const rotY = Math.max(-0.314, Math.min(0.314, lerpNum(p0.rotY, p1.rotY, t)));
-    const elevation = lerpNum(p0.elevation, p1.elevation, t);
-    const baseOpacity = lerpNum(p0.globalOpacity, p1.globalOpacity, t);
-
-    const finalOpacity = Math.max(
-      0,
-      Math.min(1, baseOpacity * (1 - bottomFade)),
-    );
-
-    const isScreen1 = sceneFloat < 0.5;
-    const highlightDoms = isScreen1
-      ? manualFocusDom
-        ? [manualFocusDom]
-        : null
-      : pNearest.focusDoms;
-    const highlightOrbitDoms = isScreen1 ? null : pNearest.focusDoms;
-    const labelMode: GalaxyStoryboardState['labelMode'] = isScreen1
-      ? 'screen1'
-      : finalOpacity < 0.08 || (sceneFloat >= 5.5 && bottomFade > 0.45)
-        ? 'none'
-        : 'focusedNodesOnly';
+    const p0 = STORYBOARD_POSES[0];
+    const isScreen1 = scrollMeta.nearestScene === 0;
+    const highlightDoms = manualFocusDom ? [manualFocusDom] : null;
 
     return {
-      galaxyScale,
-      sceneFloat,
-      viewOffsetX,
-      viewOffsetY,
-      distScale,
-      rotY,
-      elevation,
-      globalOpacity: finalOpacity,
+      galaxyScale: p0.galaxyScale,
+      sceneFloat: 0,
+      viewOffsetX: p0.viewOffsetX,
+      viewOffsetY: p0.viewOffsetY,
+      distScale: p0.distScale,
+      rotY: p0.rotY,
+      elevation: p0.elevation,
+      globalOpacity: p0.globalOpacity,
       highlightDoms,
       highlightNodes: null,
-      highlightOrbitDoms,
+      highlightOrbitDoms: null,
       focusPairFrom: p0.focusDoms,
-      focusPairTo: p1.focusDoms,
-      focusPairT: t,
-      labelMode,
-      labelDoms: isScreen1 ? null : pNearest.focusDoms,
+      focusPairTo: p0.focusDoms,
+      focusPairT: 0,
+      labelMode: 'screen1',
+      labelDoms: null,
       labelNodes: null,
       maxNodeLabels: 3,
-      interactiveHero: nearestScene === 0 && scrollY < 28,
-      interactivePick:
-        nearestScene !== 3 &&
-        nearestScene !== 4 &&
-        !(nearestScene === 6 && bottomFade > 0.45),
+      interactiveHero: isScreen1 && scrollMeta.scrollY < 28,
+      interactivePick: isScreen1,
     };
-  }, [scrollMeta, manualFocusDom]);
+  }, [scrollMeta.nearestScene, scrollMeta.scrollY, manualFocusDom]);
 
   const selectedNodeInfo = useMemo(() => {
     if (!selectedId || !ONTOLOGY_MODEL.byId[selectedId]) return null;
@@ -956,10 +917,7 @@ export default function HomePage({
     };
   }, [selectedId, manualFocusDom]);
 
-  const canInteract3D =
-    scrollMeta.nearestScene !== 3 &&
-    scrollMeta.nearestScene !== 4 &&
-    !(scrollMeta.nearestScene === 6 && scrollMeta.bottomFade > 0.45);
+  const canInteract3D = scrollMeta.nearestScene === 0;
 
   return (
     <div className="relative min-h-screen bg-[#0B192C]">
@@ -969,69 +927,6 @@ export default function HomePage({
         footerVisibility={hudFooterVisibility}
         onJumpToScreen={jumpToHomeScreen}
       />
-
-      {/* Fixed Full-Screen 3D Galaxy Stage (position: fixed; inset: 0; z-index: 0; interactive across Screens 1-6) */}
-      <div
-        ref={stageRef}
-        className={`fixed inset-0 z-0 ${canInteract3D ? '' : 'pointer-events-none'}`}
-      >
-        <PharmaGalaxy3D
-          model={ONTOLOGY_MODEL}
-          selectedId={canInteract3D ? selectedId : null}
-          focusDom={scrollMeta.nearestScene === 0 ? manualFocusDom : null}
-          scope="top"
-          flow={flow}
-          autoRotate={autoRotate}
-          zoomEnabled={zoomEnabled}
-          resetSignal={resetSignal}
-          amToggleSignal={amToggleSignal}
-          heroSlideIdx={scrollMeta.sceneFloat < 0.12 ? slideIdx : 0}
-          onActiveLetterChange={setActiveLetter}
-          flyOnFocus={false}
-          storyboard={storyboardState}
-          onPick={(id, anchor) => {
-            setSelectedId(id);
-            if (id) {
-              if (anchor) setPickAnchor(anchor);
-            } else {
-              setManualFocusDom(null);
-              setPickAnchor(null);
-            }
-          }}
-          onFocusDom={(d, anchor) => {
-            if (scrollMeta.nearestScene === 0) {
-              const nextDom = manualFocusDom === d ? null : d;
-              setManualFocusDom(nextDom);
-              if (nextDom) {
-                const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
-                setSelectedId(leadNode ? leadNode.id : null);
-                if (anchor) setPickAnchor(anchor);
-              } else {
-                setSelectedId(null);
-                setPickAnchor(null);
-              }
-            } else {
-              const leadNode = ONTOLOGY_MODEL.domOf[d]?.ns[0];
-              if (leadNode) {
-                const nextId = selectedId === leadNode.id ? null : leadNode.id;
-                setSelectedId(nextId);
-                if (nextId && anchor) setPickAnchor(anchor);
-                else if (!nextId) setPickAnchor(null);
-              }
-            }
-          }}
-          onHoverTip={setHoverTip}
-        />
-
-        {canInteract3D && (
-          <GalaxyTooltipCard
-            tip={hoverTip && hoverTip.id === selectedId ? null : hoverTip}
-            model={ONTOLOGY_MODEL}
-            containerWidth={viewportSize.w}
-            containerHeight={viewportSize.h}
-          />
-        )}
-      </div>
 
       {/* Node Detail Popup anchored right below the clicked node/domain subject */}
       {selectedNodeInfo && canInteract3D && (() => {
@@ -1114,16 +1009,69 @@ export default function HomePage({
       })()}
 
       {/* Foreground 6-Screen Content Flow */}
-      <main className="pointer-events-none relative z-10">
+      <main className="relative z-10">
         {/* ============================================================
-            SCREEN 1: 首屏 3 张轮播 Banner + 右置 3D 星系全景
+            SCREEN 1: 首屏 3 张轮播 Banner + 右置 3D 星系全景（不跟随下滑）
             ============================================================ */}
         <section
           id="chapter-01"
           ref={screen1Ref}
-          aria-label="第 1 屏：首屏轮播与三维本体星图"
-          className="relative mx-auto flex min-h-[calc(100vh-68px)] max-w-7xl flex-col px-5 md:px-10 pb-8 pt-6"
+          aria-label="第 1 屏：首屏轮播与首页星图"
+          className="relative w-full min-h-[calc(100vh-68px)] overflow-x-clip"
         >
+          <div
+            ref={stageRef}
+            className={`absolute inset-0 z-0 ${canInteract3D ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          >
+            <PharmaGalaxy3D
+              model={ONTOLOGY_MODEL}
+              selectedId={canInteract3D ? selectedId : null}
+              focusDom={scrollMeta.nearestScene === 0 ? manualFocusDom : null}
+              scope="top"
+              flow={flow}
+              autoRotate={autoRotate}
+              zoomEnabled={zoomEnabled}
+              resetSignal={resetSignal}
+              amToggleSignal={amToggleSignal}
+              heroSlideIdx={scrollMeta.sceneFloat < 0.12 ? slideIdx : 0}
+              onActiveLetterChange={setActiveLetter}
+              flyOnFocus={false}
+              storyboard={storyboardState}
+              onPick={(id, anchor) => {
+                setSelectedId(id);
+                if (id) {
+                  if (anchor) setPickAnchor(anchor);
+                } else {
+                  setManualFocusDom(null);
+                  setPickAnchor(null);
+                }
+              }}
+              onFocusDom={(d, anchor) => {
+                const nextDom = manualFocusDom === d ? null : d;
+                setManualFocusDom(nextDom);
+                if (nextDom) {
+                  const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
+                  setSelectedId(leadNode ? leadNode.id : null);
+                  if (anchor) setPickAnchor(anchor);
+                } else {
+                  setSelectedId(null);
+                  setPickAnchor(null);
+                }
+              }}
+              onHoverTip={setHoverTip}
+            />
+
+            {canInteract3D && (
+              <GalaxyTooltipCard
+                tip={hoverTip && hoverTip.id === selectedId ? null : hoverTip}
+                model={ONTOLOGY_MODEL}
+                containerWidth={viewportSize.w}
+                containerHeight={viewportSize.h}
+              />
+            )}
+          </div>
+
+          <div className="pointer-events-none relative z-10 mx-auto flex min-h-[calc(100vh-68px)] max-w-7xl flex-col px-5 md:px-10 pb-8 pt-6">
           <div className="my-auto grid w-full items-center gap-10 py-6 lg:grid-cols-12">
             {/* Left: Editorial Carousel Copy */}
             <div
@@ -1316,6 +1264,7 @@ export default function HomePage({
               <RotateCcw className="h-3.5 w-3.5" />
               <span>回到全景</span>
             </button>
+          </div>
           </div>
           </section>
 
@@ -1606,7 +1555,7 @@ export default function HomePage({
         </section>
 
         {/* ============================================================
-            SCREEN 4: 数据底座 · 医药数据治理（无框全幅 3D 底层星图 + 上方横向标题 + 下方左 40% 卡片）
+            SCREEN 4: 数据底座 · 医药数据治理（左 40% 2×3 指标矩阵 + 右 60% 专属 3D 视口容器）
             ============================================================ */}
         <section
           id="chapter-05"
@@ -1615,54 +1564,9 @@ export default function HomePage({
           aria-label="第 4 屏：医药数据治理与三维本体星图"
           className="scroll-reveal-group relative flex min-h-screen flex-col justify-center overflow-x-clip py-16 md:py-20"
         >
-          {/* Full-Section Unconstrained Transparent 3D Ontology Galaxy (desktop lg+ spans full section behind open right space; mobile stacks inline) */}
-          <div
-            ref={dataGalaxyBoxRef}
-            className="pointer-events-auto relative order-2 mt-4 h-[380px] w-full sm:h-[440px] lg:absolute lg:inset-0 lg:z-0 lg:mt-0 lg:h-auto"
-          >
-            <PharmaGalaxy3D
-              model={ONTOLOGY_MODEL}
-              selectedId={dataSelectedId}
-              focusDom={dataFocusDom}
-              scope="top"
-              flow={true}
-              autoRotate={true}
-              zoomEnabled={false}
-              flyOnFocus={false}
-              scaleFactor={0.9}
-              viewOffsetX={viewportSize.w >= 1024 ? -0.19 : 0}
-              viewOffsetY={viewportSize.w >= 1024 ? 0.02 : 0}
-              resetSignal={dataResetSignal}
-              transparentBg={true}
-              compactLabels={true}
-              onPick={(id) => {
-                setDataSelectedId(id);
-                if (!id) setDataFocusDom(null);
-              }}
-              onFocusDom={(d) => {
-                const nextDom = dataFocusDom === d ? null : d;
-                setDataFocusDom(nextDom);
-                if (nextDom) {
-                  const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
-                  setDataSelectedId(leadNode ? leadNode.id : null);
-                } else {
-                  setDataSelectedId(null);
-                }
-              }}
-              onHoverTip={setDataHoverTip}
-            />
-
-            <GalaxyTooltipCard
-              tip={dataHoverTip}
-              model={ONTOLOGY_MODEL}
-              containerWidth={dataGalaxySize.w}
-              containerHeight={dataGalaxySize.h}
-            />
-          </div>
-
           <div
             ref={reveal4Ref}
-            className="relative z-10 pointer-events-none mx-auto w-full max-w-7xl px-5 md:px-10 space-y-6"
+            className="relative z-10 pointer-events-none mx-auto w-full max-w-7xl px-5 md:px-10 space-y-8 sm:space-y-9"
           >
             {/* Top Full-Width Horizontal Header (matching 医药本体动态切片) */}
             <div className="pointer-events-auto space-y-2.5">
@@ -1692,8 +1596,8 @@ export default function HomePage({
               </p>
             </div>
 
-            {/* Middle 40% : 60% Split — Left 2x3 Interactive Matrix Cards + Open Right Pass-Through Area */}
-            <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
+            {/* Middle 40% : 60% Split — Left 2x3 Interactive Matrix Cards + Right 60% Borderless Card-Matched-Height 3D Viewport */}
+            <div className="grid w-full grid-cols-1 items-stretch gap-8 pt-1 sm:pt-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6">
               <AimedDataMatrix
                 metrics={DATA_GOVERNANCE_METRICS}
                 subtitles={DATA_GOVERNANCE_SUBS}
@@ -1701,10 +1605,62 @@ export default function HomePage({
                 onSelectMetric={() => onOpenModal({ kind: 'data' })}
               />
 
-              <div className="hidden min-h-[500px] pointer-events-none lg:block" aria-hidden="true" />
+              <div
+                ref={dataGalaxyBoxRef}
+                style={{ '--reveal-delay': '310ms' } as CSSProperties}
+                className="scroll-reveal-tier pointer-events-auto relative h-[380px] sm:h-[420px] w-full overflow-hidden lg:h-[calc(100%+24px)] lg:-my-3 lg:w-[calc(100%+20px)] xl:w-[calc(100%+36px)] 2xl:w-[calc(100%+64px)] lg:min-h-0"
+              >
+                <PharmaGalaxy3D
+                  model={ONTOLOGY_MODEL}
+                  selectedId={dataSelectedId}
+                  focusDom={dataFocusDom}
+                  scope="top"
+                  flow={true}
+                  autoRotate={true}
+                  zoomEnabled={false}
+                  flyOnFocus={false}
+                  skipIntro={true}
+                  fitToContainer={true}
+                  scaleFactor={0.58}
+                  viewOffsetX={0}
+                  viewOffsetY={0.015}
+                  resetSignal={dataResetSignal}
+                  transparentBg={true}
+                  compactLabels={true}
+                  onPick={(id) => {
+                    setDataSelectedId(id);
+                    if (!id) setDataFocusDom(null);
+                  }}
+                  onEmptyClick={() =>
+                    onOpenModal({
+                      kind: 'ontology',
+                      initialNode: dataSelectedId,
+                      initialDom: dataFocusDom,
+                    })
+                  }
+                  onFocusDom={(d) => {
+                    const nextDom = dataFocusDom === d ? null : d;
+                    setDataFocusDom(nextDom);
+                    if (nextDom) {
+                      const leadNode = ONTOLOGY_MODEL.domOf[nextDom]?.ns[0];
+                      setDataSelectedId(leadNode ? leadNode.id : null);
+                    } else {
+                      setDataSelectedId(null);
+                    }
+                  }}
+                  onHoverTip={setDataHoverTip}
+                />
+
+                <GalaxyTooltipCard
+                  tip={dataHoverTip}
+                  model={ONTOLOGY_MODEL}
+                  containerWidth={dataGalaxySize.w}
+                  containerHeight={dataGalaxySize.h}
+                />
+              </div>
             </div>
 
-            {/* Bottom Interactive Guide + Reset View + Enter 3D Ontology Workbench + Next Section */}
+            {/* Bottom Interactive Guide + Reset View + Open Fullscreen 3D Ontology Modal + Next Section */}
             <div
               style={{ '--reveal-delay': '340ms' } as CSSProperties}
               className="scroll-reveal-tier pointer-events-auto glass-panel-subtle rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1712,7 +1668,7 @@ export default function HomePage({
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-300">
                 <span className="inline-flex items-center gap-1.5 text-slate-200 font-medium">
                   <Orbit className="h-3.5 w-3.5 text-[#33D2CF]" aria-hidden="true" />
-                  <span>左键拖拽 360° 探索本体星图</span>
+                  <span>左键拖拽 360° 探索 · 点击星图空白处全屏进入</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-slate-300">
                   <Sparkles className="h-3.5 w-3.5 text-[#A8A9FA]" aria-hidden="true" />
@@ -1734,10 +1690,11 @@ export default function HomePage({
                   <button
                     type="button"
                     onClick={() =>
-                      onNavigate(
-                        '/ontology',
-                        dataSelectedId ? { node: dataSelectedId } : undefined,
-                      )
+                      onOpenModal({
+                        kind: 'ontology',
+                        initialNode: dataSelectedId,
+                        initialDom: dataFocusDom,
+                      })
                     }
                     className="aimed-press inline-flex items-center gap-1 rounded-md border border-[#33D2CF]/35 bg-[#0B9E9B]/15 px-2.5 py-1 text-[11px] font-medium text-[#33D2CF] hover:border-[#33D2CF]/65 hover:bg-[#0B9E9B]/25 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                   >

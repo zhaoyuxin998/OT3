@@ -8,6 +8,7 @@ import {
   LUOSHU_PRESETS,
   SOLUTIONS_LIST,
 } from '../data/aimedContent';
+import { OntologyFullscreenModal } from './OntologyFullscreenModal';
 
 export type AimedModalState =
   | null
@@ -21,7 +22,8 @@ export type AimedModalState =
   | { kind: 'support'; tab: 'support' | 'training' }
   | { kind: 'login' }
   | { kind: 'about' }
-  | { kind: 'legal'; doc: 'legal' | 'privacy' | 'accessibility' };
+  | { kind: 'legal'; doc: 'legal' | 'privacy' | 'accessibility' }
+  | { kind: 'ontology'; initialNode?: string | null; initialDom?: string | null };
 
 interface AimedModalsProps {
   modal: AimedModalState;
@@ -74,6 +76,16 @@ export function AimedModals({
   }, [modal, onClose]);
 
   if (!modal) return null;
+
+  if (modal.kind === 'ontology') {
+    return (
+      <OntologyFullscreenModal
+        initialNode={modal.initialNode}
+        initialDom={modal.initialDom}
+        onClose={onClose}
+      />
+    );
+  }
 
   const handleDemoSubmit = (e: FormEvent) => {
     e.preventDefault();

@@ -16,6 +16,10 @@
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
   }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* 3D Galaxy Stage DOM Labels (ported 1:1 from Stage3D.vue) */
@@ -140,6 +144,32 @@
 .s3-labs-compact .s3-lab.hot {
   font-size: 13px;
   line-height: 17px;
+}
+
+.s3-labs-modal .s3-dom {
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  padding: 1px 4px;
+  gap: 5px;
+}
+
+.s3-labs-modal .s3-dom i {
+  width: 5.5px;
+  height: 5.5px;
+}
+
+.s3-labs-modal .s3-lab {
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.s3-labs-modal .s3-lab.hot {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -907,12 +937,64 @@
     0 16px 40px -14px rgba(2, 8, 20, 0.66);
 }
 
+@keyframes ontologyBackdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ontologyCenterExpand {
+  0% {
+    opacity: 0.25;
+    clip-path: inset(4% 48% 4% 48% round 20px);
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0% round 0px);
+    transform: scale(1);
+  }
+}
+
+.ontology-modal-backdrop {
+  animation: ontologyBackdropFade 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ontology-center-expand {
+  transform-origin: center center;
+  clip-path: inset(0% 0% 0% 0% round 0px);
+  animation: ontologyCenterExpand 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: clip-path, transform, opacity;
+}
+
+@keyframes mascotBubbleIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(10px, 12px, 0) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mascot-bubble-enter {
+  animation: mascotBubbleIn 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ontomed-engine-card,
   .ontomed-output-enter,
-  .ontomed-wipe-leaving {
+  .ontomed-wipe-leaving,
+  .ontology-modal-backdrop,
+  .ontology-center-expand,
+  .mascot-bubble-enter {
     animation: none !important;
     transition: none !important;
+    clip-path: none !important;
     transform: none !important;
   }
 

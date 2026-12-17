@@ -3,6 +3,7 @@ import { AboutPage } from './components/AboutPage';
 import { AimedFooter } from './components/AimedFooter';
 import { AimedHeader, type AimedPageView } from './components/AimedHeader';
 import { AimedModals, type AimedModalState } from './components/AimedModals';
+import { MascotAssistantWidget } from './components/MascotAssistantWidget';
 import { type AppRoute } from './components/Navbar';
 import { OntoMedPage } from './components/OntoMedPage';
 import { SolutionsRdPage } from './components/SolutionsRdPage';
@@ -102,6 +103,21 @@ export default function App() {
     const jumpToTarget = () => {
       if (sectionId === 'chapter-01') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (sectionId === 'chapter-trial') {
+        const footer = document.getElementById('chapter-07-footer');
+        const target =
+          footer?.previousElementSibling ??
+          footer ??
+          document.getElementById('chapter-07');
+        if (target) {
+          const top = Math.max(
+            0,
+            target.getBoundingClientRect().top + window.scrollY - 140,
+          );
+          window.scrollTo({ top, behavior: 'smooth' });
+        }
         return;
       }
       const el = document.getElementById(sectionId);
@@ -216,6 +232,11 @@ export default function App() {
         onClose={() => setActiveModal(null)}
         onOpenModal={setActiveModal}
         onJumpToSection={handleNavigateSection}
+      />
+
+      <MascotAssistantWidget
+        onNavigateSection={handleNavigateSection}
+        onOpenOntology={() => setActiveModal({ kind: 'ontology' })}
       />
     </div>
   );
