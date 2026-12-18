@@ -937,6 +937,100 @@
     0 16px 40px -14px rgba(2, 8, 20, 0.66);
 }
 
+/* OntoMed™ Below-Banner Light Clinical Canvas System */
+.ontomed-light-canvas-bg {
+  background-color: #ecf2f8;
+  background-image: linear-gradient(
+    180deg,
+    #eaf1f8 0%,
+    #eef4fa 35%,
+    #eff4fb 68%,
+    #eaeff8 100%
+  );
+}
+
+.ontomed-light-surface-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.052) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.052) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 82% at 50% 45%, rgba(0, 0, 0, 0.92) 25%, transparent 94%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 82% at 50% 45%, rgba(0, 0, 0, 0.92) 25%, transparent 94%);
+}
+
+.ontomed-light-glass-panel {
+  background: linear-gradient(
+    155deg,
+    #ffffff 0%,
+    #f9fcfe 58%,
+    #f6f8fe 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 18px 42px -16px rgba(15, 23, 42, 0.15),
+    0 4px 12px -4px rgba(11, 158, 155, 0.1);
+}
+
+.ontomed-light-glass-strong {
+  background: linear-gradient(
+    155deg,
+    #ffffff 0%,
+    #fafdff 58%,
+    #f7f8ff 100%
+  );
+  border: 1px solid rgba(11, 158, 155, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 20px 46px -16px rgba(15, 23, 42, 0.16),
+    0 6px 16px -6px rgba(91, 87, 217, 0.12);
+}
+
+.ontomed-light-glass-subtle {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(247, 250, 254, 0.94) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 26px -12px rgba(15, 23, 42, 0.13);
+}
+
+.ontomed-light-engine-card {
+  background: linear-gradient(
+    155deg,
+    #ffffff 0%,
+    #fafdff 58%,
+    #f7f8ff 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 16px 38px -16px rgba(15, 23, 42, 0.15),
+    0 4px 12px -4px rgba(91, 87, 217, 0.09);
+}
+
+.ontomed-light-engine-card .ontomed-engine-spotlight {
+  background: radial-gradient(
+    circle,
+    rgba(91, 87, 217, 0.17) 0%,
+    rgba(11, 158, 155, 0.11) 42%,
+    rgba(91, 87, 217, 0) 72%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ontomed-light-engine-card:hover {
+    border-color: rgba(78, 74, 201, 0.65);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 22px 48px -14px rgba(78, 74, 201, 0.2),
+      0 8px 20px -6px rgba(11, 158, 155, 0.16);
+  }
+}
+
 @keyframes ontologyBackdropFade {
   0% {
     opacity: 0;
